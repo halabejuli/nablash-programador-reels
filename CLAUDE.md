@@ -78,4 +78,4 @@ Reglas para una tanda de muchos reels (12 a 24 el mismo día):
 ## Desarrollo
 
 `npm install && npm run build`. Variables: ver `.env.example` (web) y los secretos del repo para el
-Action: `META_TOKEN` (token de página, sin vencimiento), `IG_USER_ID`, `FB_PAGE_ID`.
+Action: `META_TOKEN` (token de página, sin vencimiento), `FB_PAGE_ID`.

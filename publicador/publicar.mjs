@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 const DIR = process.env.DATOS_DIR || "datos";
 const V = process.env.GRAPH_VERSION || "v27.0";
 const TOKEN = process.env.META_TOKEN;
-const IG = process.env.IG_USER_ID;
+let IG = null; // se lee de la página de Facebook (instagram_business_account)
 const PAGE = process.env.FB_PAGE_ID;
 const MAX_POR_CORRIDA = 3;
 const MAX_INTENTOS = 4;
@@ -85,12 +85,12 @@ async function publicarFB(buf, caption) {
 
 const listo = (l) => l?.ig?.estado === "ok" && (!cfg.facebook || l?.fb?.estado === "ok");
 
-if (!TOKEN || !IG || (cfg.facebook && !PAGE)) {
+if (!TOKEN || !PAGE) {
   log.aviso = "Falta conectar Meta (Instagram/Facebook) en los secretos del repo.";
   console.log(log.aviso);
 } else {
   delete log.aviso;
-  const vencidos = estado.reels
+  const vencidos0 = estado.reels
     .filter((r) => {
       const t = new Date(r.programado).getTime();
       const l = log.reels[r.id];
@@ -98,6 +98,16 @@ if (!TOKEN || !IG || (cfg.facebook && !PAGE)) {
     })
     .sort((a, b) => a.programado.localeCompare(b.programado))
     .slice(0, MAX_POR_CORRIDA);
+  const vencidos = vencidos0;
+  if (vencidos.length) {
+    try {
+      IG = (await graph(PAGE, { fields: "instagram_business_account" }, "GET")).instagram_business_account?.id;
+      if (!IG) throw new Error("La página de Facebook no tiene una cuenta de Instagram profesional conectada");
+    } catch (e) {
+      log.aviso = `No se pudo leer la cuenta de Instagram: ${e.message}`;
+      vencidos.length = 0;
+    }
+  }
 
   for (const r of vencidos) {
     const l = (log.reels[r.id] ??= {});

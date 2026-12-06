@@ -25,8 +25,7 @@ Los captions los escribe Claude a pedido (ver `CLAUDE.md`).
 | Secreto | Para qué |
 |---|---|
 | `META_TOKEN` | Token de la página de Facebook (sin vencimiento) con permisos de publicar en IG y FB |
-| `IG_USER_ID` | Id de la cuenta de Instagram profesional |
-| `FB_PAGE_ID` | Id de la página de Facebook |
+| `FB_PAGE_ID` | Id de la página de Facebook (variable del repo). La cuenta de Instagram se lee de la página |
 
 ## Límites a tener en cuenta
 
