@@ -27,10 +27,9 @@ Los captions los escribe Claude a pedido (ver `CLAUDE.md`).
 | `META_TOKEN` | Token de la página de Facebook (sin vencimiento) con permisos de publicar en IG y FB |
 | `IG_USER_ID` | Id de la cuenta de Instagram profesional |
 | `FB_PAGE_ID` | Id de la página de Facebook |
-| `BLOB_READ_WRITE_TOKEN` | El mismo de Vercel, para borrar los videos ya publicados |
 
 ## Límites a tener en cuenta
 
 - Instagram: 50 publicaciones por API cada 24 h. Facebook Reels: 30 por día.
 - Vercel Blob (plan gratis): 1 GB guardado y 10 GB de descarga por mes. Cada reel se descarga una sola vez
-  (lo baja el publicador y lo sube a Meta) y se borra al publicarse.
+  (lo baja el publicador y lo sube a Meta) y la web lo borra cuando ya salió en todas las redes.

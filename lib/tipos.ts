@@ -27,6 +27,7 @@ export type Reel = {
   frames: number; // cuántos cuadros hay en frames/<id>-<n>.jpg
   creado: string;
   captionManual?: string; // si lo editaste a mano, gana sobre el de Claude
+  videoBorrado?: boolean; // la web borra el video de Blob cuando ya se publicó en todas las redes
 };
 
 export type Estado = { version: 1; config: Config; reels: Reel[] };

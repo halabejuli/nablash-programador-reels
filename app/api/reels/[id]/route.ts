@@ -54,7 +54,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
       },
       Array.from({ length: r.frames }, (_, i) => ({ path: `frames/${id}-${i}.jpg`, borrar: true }))
     );
-    if (!publicado && !log.reels[id]?.borrado) await del(r.url).catch(() => {});
+    if (!publicado && !r.videoBorrado) await del(r.url).catch(() => {});
     return await respuesta();
   } catch (e) {
     return fallo(e);

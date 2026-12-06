@@ -2,7 +2,6 @@
 // Lee la rama `datos` (en ./datos), publica en Instagram y Facebook los reels cuya hora llegó,
 // y anota el resultado en datos/log.json. No usa IA.
 import { readFile, writeFile } from "node:fs/promises";
-import { del } from "@vercel/blob";
 
 const DIR = process.env.DATOS_DIR || "datos";
 const V = process.env.GRAPH_VERSION || "v23.0";
@@ -136,14 +135,6 @@ if (!TOKEN || !IG || (cfg.facebook && !PAGE)) {
       } catch (e) {
         l.fb = { estado: "error", error: e.message, fecha: fecha() };
         console.log(`  Facebook ERROR ${e.message}`);
-      }
-    }
-    if (listo(l) && !l.borrado && process.env.BLOB_READ_WRITE_TOKEN) {
-      try {
-        await del(r.url);
-        l.borrado = true;
-      } catch (e) {
-        console.log(`  No se pudo borrar el video: ${e.message}`);
       }
     }
   }

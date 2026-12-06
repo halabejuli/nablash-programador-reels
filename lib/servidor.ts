@@ -1,7 +1,8 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { isAuthed } from "./auth";
-import { leerTodo } from "./github";
+import { del } from "@vercel/blob";
+import { cambiar, leerTodo } from "./github";
 import { Estado, LogFile, vista } from "./tipos";
 import { aISO, deISO, hueco, repartir } from "./horarios";
 
@@ -17,7 +18,20 @@ export function fallo(e: unknown) {
 
 /** Respuesta estándar con todo lo que necesita la web. */
 export async function respuesta() {
-  const { estado, captions, log } = await leerTodo();
+  let { estado, captions, log } = await leerTodo();
+  // Videos ya publicados en todas las redes: se borran de Vercel Blob para no ocupar espacio.
+  const publicados = vista(estado, captions, log).filter((r) => r.estadoReel === "publicado" && !r.videoBorrado);
+  if (publicados.length) {
+    try {
+      await del(publicados.map((r) => r.url));
+      const ids = new Set(publicados.map((r) => r.id));
+      estado = await cambiar(`Borrar ${ids.size} video(s) ya publicados`, (e) => {
+        for (const r of e.reels) if (ids.has(r.id)) r.videoBorrado = true;
+      });
+    } catch (e) {
+      console.error("No se pudieron borrar videos publicados", e);
+    }
+  }
   return NextResponse.json({
     config: estado.config,
     reels: vista(estado, captions, log),
