@@ -4,7 +4,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 const DIR = process.env.DATOS_DIR || "datos";
-const V = process.env.GRAPH_VERSION || "v23.0";
+const V = process.env.GRAPH_VERSION || "v27.0";
 const TOKEN = process.env.META_TOKEN;
 const IG = process.env.IG_USER_ID;
 const PAGE = process.env.FB_PAGE_ID;

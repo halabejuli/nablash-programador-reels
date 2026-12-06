@@ -35,8 +35,8 @@ jobs:
       - run: node publicador/publicar.mjs
         env:
           META_TOKEN: ${{ secrets.META_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID || vars.IG_USER_ID }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID || vars.FB_PAGE_ID }}
       - name: Guardar log
         working-directory: datos
         run: |
