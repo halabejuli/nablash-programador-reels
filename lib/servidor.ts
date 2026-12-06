@@ -1,0 +1,57 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { isAuthed } from "./auth";
+import { leerTodo } from "./github";
+import { Estado, LogFile, vista } from "./tipos";
+import { aISO, deISO, hueco, repartir } from "./horarios";
+
+export async function guard() {
+  if (!(await isAuthed())) return NextResponse.json({ error: "Sesión vencida. Volvé a entrar." }, { status: 401 });
+  return null;
+}
+
+export function fallo(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  return NextResponse.json({ error: msg }, { status: 400 });
+}
+
+/** Respuesta estándar con todo lo que necesita la web. */
+export async function respuesta() {
+  const { estado, captions, log } = await leerTodo();
+  return NextResponse.json({
+    config: estado.config,
+    reels: vista(estado, captions, log),
+    ultimaCorrida: log.ultimaCorrida ?? null,
+    aviso: log.aviso ?? null,
+    repo: process.env.GITHUB_REPO || "halabejuli/nablash-programador-reels",
+  });
+}
+
+/** Ids que ya no se pueden mover: se empezaron a publicar o su horario ya pasó. */
+export function bloqueados(e: Estado, log: LogFile, ahora = Date.now()) {
+  const s = new Set<string>();
+  for (const r of e.reels) {
+    if (log.reels[r.id]?.ig || log.reels[r.id]?.fb) s.add(r.id);
+    else if (new Date(r.programado).getTime() <= ahora + 2 * 60000) s.add(r.id);
+  }
+  return s;
+}
+
+/** Vuelve a repartir parejo todos los reels pendientes de un día (incluidos los nuevos, al final). */
+export function repartirDia(e: Estado, dia: string, fijos: Set<string>, nuevosIds: string[] = []) {
+  const delDia = e.reels
+    .filter((r) => deISO(r.programado).dia === dia && !fijos.has(r.id) && !nuevosIds.includes(r.id))
+    .sort((a, b) => a.programado.localeCompare(b.programado));
+  const nuevos = nuevosIds.map((id) => e.reels.find((r) => r.id === id)!).filter(Boolean);
+  const todos = [...delDia, ...nuevos];
+  const mins = repartir(todos.length, dia, e.config);
+  if (!mins) throw new Error("Ese día ya no tiene horario disponible (o hay más reels que minutos). Elegí otro día.");
+  todos.forEach((r, i) => (r.programado = aISO(dia, mins[i])));
+}
+
+export function enHueco(e: Estado, dia: string, id: string) {
+  const ocupados = e.reels.filter((r) => r.id !== id && deISO(r.programado).dia === dia).map((r) => deISO(r.programado).min);
+  const m = hueco(dia, ocupados, e.config);
+  if (m == null) throw new Error("Ese día no tiene un hueco libre. Elegí otro día o una hora a mano.");
+  e.reels.find((r) => r.id === id)!.programado = aISO(dia, m);
+}
