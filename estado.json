@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "config": {
+  "inicio": "07:00",
+  "fin": "23:00",
+  "variacion": true,
+  "facebook": true,
+  "productos": [
+   {
+    "nombre": "Sacacorchos eléctrico",
+    "palabra": "VINO"
+   }
+  ],
+  "respaldo": "Hasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
+ },
+ "reels": []
+}
