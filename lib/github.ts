@@ -117,7 +117,8 @@ export async function cambiar(mensaje: string, fn: (e: Estado) => Estado | void,
     estado.config = normalizeConfig(estado.config);
     estado.reels ??= [];
 
-    const nuevo = (fn(structuredClone(estado)) as Estado) ?? estado;
+    const copia = structuredClone(estado);
+    const nuevo = (fn(copia) as Estado) ?? copia;
     const estadoSha = await crearBlob({ path: "estado.json", texto: JSON.stringify(nuevo, null, 1) });
 
     const tree = [
