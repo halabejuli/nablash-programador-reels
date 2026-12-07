@@ -1,6 +1,5 @@
 "use client";
 // Helpers que corren en el navegador: sacar cuadros del video y subirlo a Vercel Blob.
-import { upload } from "@vercel/blob/client";
 
 /** Saca 3 cuadros chicos (al 15%, 50% y 85% del video) para que Claude escriba el caption. */
 export async function sacarFrames(file: File, ancho = 360): Promise<string[]> {
@@ -51,14 +50,42 @@ const limpio = (n: string) =>
     .replace(/[^\w.-]+/g, "_")
     .slice(-60);
 
-export async function subirVideo(id: string, file: File, onProgreso: (pct: number) => void) {
-  const b = await upload(`reels/${id}-${limpio(file.name)}`, file, {
-    access: "public",
-    handleUploadUrl: "/api/upload",
-    multipart: file.size > 20 * 1024 * 1024,
-    onUploadProgress: (e) => onProgreso(e.percentage),
+/**
+ * Sube el video directo del navegador a Vercel Blob:
+ * 1) /api/upload da un token temporal (solo si la sesión es válida)
+ * 2) PUT del archivo a la API de Blob, con barra de progreso.
+ */
+export async function subirVideo(id: string, file: File, onProgreso: (pct: number) => void): Promise<string> {
+  const pathname = `reels/${id}-${limpio(file.name)}`;
+  const r = await fetch("/api/upload", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "blob.generate-client-token", payload: { pathname, clientPayload: null, multipart: false } }),
   });
-  return b.url;
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.clientToken) throw new Error(j.error || `no se pudo autorizar la subida (${r.status})`);
+  const tipo = file.type || (/\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4");
+
+  return new Promise((ok, mal) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `https://vercel.com/api/blob/?pathname=${encodeURIComponent(pathname)}`);
+    xhr.setRequestHeader("authorization", `Bearer ${j.clientToken}`);
+    xhr.setRequestHeader("x-api-version", "13");
+    xhr.setRequestHeader("x-content-type", tipo);
+    xhr.setRequestHeader("x-vercel-blob-access", "public");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgreso(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      try {
+        const res = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300 && res.url) return ok(res.url);
+        mal(new Error(res.error?.message || `error ${xhr.status}`));
+      } catch {
+        mal(new Error(`error ${xhr.status}`));
+      }
+    };
+    xhr.onerror = () => mal(new Error("se cortó la conexión"));
+    xhr.send(file);
+  });
 }
 
 export const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
