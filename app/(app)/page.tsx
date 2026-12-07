@@ -78,7 +78,8 @@ export default function Programar() {
     if (!prod) return setMsg("Cargá un producto en Ajustes.");
     setBusy(true);
     setMsg("");
-    const lista = itemsRef.current.filter((i) => i.estado !== "error");
+    const lista = itemsRef.current.filter((i) => i.estado !== "error").map((i) => ({ ...i }));
+    const fallas: string[] = [];
     // Subir de a 2 videos a la vez.
     let k = 0;
     await Promise.all(
@@ -92,15 +93,18 @@ export default function Programar() {
             it.url = url;
             upd(it.id, { estado: "subido", url, pct: 100 });
           } catch (e) {
-            upd(it.id, { estado: "error", error: `No se pudo subir: ${(e as Error).message}` });
+            const error = `No se pudo subir: ${(e as Error).message}`;
+            fallas.push(`${it.file.name}: ${(e as Error).message}`);
+            upd(it.id, { estado: "error", error });
           }
         }
       })
     );
-    const subidos = itemsRef.current.filter((i) => i.url && i.estado !== "error");
+    // Ojo: usar `lista` (los objetos que acabamos de subir), no el estado de React, que todavía no se actualizó.
+    const subidos = lista.filter((i) => i.url);
     if (!subidos.length) {
       setBusy(false);
-      return setMsg("No se pudo subir ningún video.");
+      return setMsg(`No se pudo subir ningún video. ${fallas[0] ?? ""}`);
     }
     const err = await call("POST", "/api/reels", {
       dia,
