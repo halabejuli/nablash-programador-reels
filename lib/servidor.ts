@@ -45,7 +45,7 @@ export async function respuesta() {
 export function bloqueados(e: Estado, log: LogFile, ahora = Date.now()) {
   const s = new Set<string>();
   for (const r of e.reels) {
-    if (log.reels[r.id]?.ig || log.reels[r.id]?.fb) s.add(r.id);
+    if (log.reels[r.id]?.ig || log.reels[r.id]?.fb || log.reels[r.id]?.tk) s.add(r.id);
     else if (new Date(r.programado).getTime() <= ahora + 2 * 60000) s.add(r.id);
   }
   return s;

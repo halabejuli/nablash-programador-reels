@@ -1,6 +1,6 @@
 # Programador de reels · Nablash
 
-Web para programar reels en Instagram y Facebook. Joaquín (o Julián) sube la tanda, elige el día
+Web para programar reels en Instagram, Facebook y TikTok (TikTok vía Buffer: los primeros 15 de cada día). Joaquín (o Julián) sube la tanda, elige el día
 y la web reparte los horarios. Un GitHub Action publica cada 5 minutos. Los captions los escribe
 Claude **a pedido**, usando el plan de Claude de ellos (no hay API de IA en ningún lado).
 
@@ -78,4 +78,5 @@ Reglas para una tanda de muchos reels (12 a 24 el mismo día):
 ## Desarrollo
 
 `npm install && npm run build`. Variables: ver `.env.example` (web) y los secretos del repo para el
-Action: `META_TOKEN` (token de página, sin vencimiento), `FB_PAGE_ID`.
+Action: `META_TOKEN` (token de página, sin vencimiento), `FB_PAGE_ID`, `BUFFER_API_KEY` (secreto) y
+`BUFFER_TIKTOK_CHANNEL` (variable: id del canal de TikTok en Buffer).

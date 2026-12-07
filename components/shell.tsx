@@ -57,7 +57,7 @@ export function Shell({ children, canLogout }: { children: React.ReactNode; canL
           </div>
           <div className="flex items-center gap-1.5" title="El publicador revisa cada 5 minutos si hay reels para subir">
             <span className={`size-2 rounded-full ${vivo ? "bg-emerald-400" : "bg-durazno"}`} />
-            {vivo ? "Publicador activo" : aviso || !ultimaCorrida ? "Falta conectar Meta" : "Publicador sin revisar hace rato"}
+            {vivo ? "Publicador activo" : aviso ? "Falta una conexión (ver Ajustes)" : !ultimaCorrida ? "Publicador sin conectar" : "Publicador sin revisar hace rato"}
           </div>
           {canLogout && (
             <button onClick={logout} className="flex items-center gap-1 pt-1 hover:text-crema" title="Cerrar sesión">

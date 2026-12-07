@@ -128,7 +128,7 @@ export default function Programar() {
 
   return (
     <>
-      <PageTitle title="Programar reels" sub="Subí los videos, elegí el día y se reparten solos. Se publican en Instagram y Facebook." />
+      <PageTitle title="Programar reels" sub="Subí los videos, elegí el día y se reparten solos. Se publican en Instagram, Facebook y TikTok." />
 
       {resultado && resultado.length > 0 && (
         <Card className="mb-6 border-emerald-700/30">
@@ -329,6 +329,11 @@ export default function Programar() {
                     </p>
                     {pendientesDe(dia).length > 0 && <p className="text-xs text-crema/60">Incluye los {pendientesDe(dia).length} que ya estaban: se reparten todos de nuevo.</p>}
                     {config.variacion && <p className="text-xs text-crema/60">Cada horario se corre unos minutos al azar.</p>}
+                    {config.tiktok && (
+                      <p className="text-xs text-crema/60">
+                        {previa.n > 15 ? "Los primeros 15 del día salen también en TikTok." : "Todos salen también en TikTok."}
+                      </p>
+                    )}
                   </>
                 )}
                 {previa.n > 25 && <p className="text-xs text-durazno">Ojo: Instagram deja publicar hasta 50 reels por API cada 24 h.</p>}

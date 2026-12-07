@@ -60,6 +60,24 @@ export default function Ajustes() {
               <span className="text-pizarra">Cada reel se sube a la página de Facebook a la misma hora que en Instagram.</span>
             </span>
           </label>
+          <label className="mt-3 flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={c.tiktok} onChange={(e) => set("tiktok", e.target.checked)} className="mt-1 size-4 accent-terracota" />
+            <span>
+              <b>Publicar también en TikTok</b>
+              <br />
+              <span className="text-pizarra">Los primeros 15 reels de cada día salen también en TikTok (vía Buffer), a la misma hora. TikTok no deja más de unos 15 por día.</span>
+            </span>
+          </label>
+          {c.tiktok && (
+            <label className="mt-3 ml-7 flex items-start gap-3 text-sm">
+              <input type="checkbox" checked={c.tiktokIA} onChange={(e) => set("tiktokIA", e.target.checked)} className="mt-1 size-4 accent-terracota" />
+              <span>
+                <b>Marcar como contenido hecho con IA</b>
+                <br />
+                <span className="text-pizarra">TikTok pide avisar cuando el video está generado con IA. Dejalo prendido si los reels usan clips de IA.</span>
+              </span>
+            </label>
+          )}
         </Card>
 
         <Card title="Productos" help="La palabra es la que la gente comenta para recibir el link (va en el CTA del caption).">

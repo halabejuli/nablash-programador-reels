@@ -153,12 +153,13 @@ function Fila({ r, repo }: { r: ReelVista; repo: string }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge estado={r.estadoReel} />
+            {r.vaTiktok && <span className="rounded-full bg-petroleo/10 px-2 py-0.5 text-[11px] font-semibold text-petroleo">+ TikTok</span>}
             <span className="truncate text-xs text-pizarra">{r.nombre}</span>
           </div>
           <p className="mt-1 line-clamp-1 text-sm text-petroleo/80">{r.caption.split("\n")[0]}</p>
-          {(r.ig?.error || r.fb?.error) && (
+          {(r.ig?.error || r.fb?.error || r.tk?.error) && (
             <p className="mt-1 text-xs text-terracota">
-              {r.ig?.error && `Instagram: ${r.ig.error}`} {r.fb?.error && `Facebook: ${r.fb.error}`}
+              {r.ig?.error && `Instagram: ${r.ig.error}`} {r.fb?.error && `Facebook: ${r.fb.error}`} {r.tk?.error && `TikTok: ${r.tk.error}`}
             </p>
           )}
         </div>
@@ -171,6 +172,11 @@ function Fila({ r, repo }: { r: ReelVista; repo: string }) {
           {r.fb?.link && (
             <a href={r.fb.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-terracota hover:underline">
               FB <ExternalLink className="size-3" />
+            </a>
+          )}
+          {r.tk?.link && (
+            <a href={r.tk.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-terracota hover:underline">
+              TK <ExternalLink className="size-3" />
             </a>
           )}
           {!fijo && <Pencil className="size-4 text-niebla" />}

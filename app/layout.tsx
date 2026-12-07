@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Nablash | Programador de reels",
-  description: "Subí los reels, elegí el día y se publican solos en Instagram y Facebook.",
+  description: "Subí los reels, elegí el día y se publican solos en Instagram, Facebook y TikTok.",
 };
 
 export const viewport: Viewport = { themeColor: "#293d42", width: "device-width", initialScale: 1 };
