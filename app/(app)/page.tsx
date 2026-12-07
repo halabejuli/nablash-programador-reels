@@ -34,8 +34,10 @@ export default function Programar() {
 
   const upd = (id: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
-  // Si hoy ya no queda horario, arrancar en mañana.
+  // Día que viene del calendario (?dia=2026-12-14); si hoy ya no queda horario, arrancar en mañana.
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("dia");
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q) && q >= hoyAR().dia) return setDia(q);
     if (loaded && !ventana(dia, config)) setDia(sumarDias(hoyAR().dia, 1));
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -155,7 +157,7 @@ export default function Programar() {
           <div className="mt-4 flex items-start gap-2 rounded-lg bg-arena/60 p-3 text-sm">
             <MessageSquareText className="mt-0.5 size-4 shrink-0 text-terracota" />
             <span>
-              Para los captions, escribile <b>"captions"</b> a Claude. Hasta que lo hagas, cada reel tiene el caption de respaldo y se publica igual.
+              Cada reel ya tiene un caption del banco y se publica solo. Si querés captions hechos a medida mirando cada video, escribile <b>"captions"</b> a Claude.
             </span>
           </div>
         </Card>

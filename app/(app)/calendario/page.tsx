@@ -1,20 +1,41 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Loader2, Pencil, Shuffle, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Shuffle, Trash2, X } from "lucide-react";
 import { useStore } from "@/components/store";
 import { Badge, Btn, Card, PageTitle } from "@/components/ui";
-import { aHHMM, deISO, etiquetaDia, hoyAR } from "@/lib/horarios";
+import { aHHMM, deISO, etiquetaDia, hoyAR, sumarDias } from "@/lib/horarios";
 import { bloqueado, type ReelVista } from "@/lib/tipos";
 
-const ORIGEN: Record<string, string> = { manual: "Editado a mano", claude: "Escrito por Claude", respaldo: "Caption de respaldo" };
+const ORIGEN: Record<string, string> = { manual: "Editado a mano", claude: "Escrito por Claude", banco: "Del banco de captions", respaldo: "Caption de respaldo" };
+
+const DIAS_SEM = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/** Celdas de la grilla del mes (empieza en lunes), con días del mes anterior/siguiente para completar semanas. */
+function grilla(mes: string) {
+  const [y, m] = mes.split("-").map(Number);
+  const primero = new Date(Date.UTC(y, m - 1, 1));
+  const offset = (primero.getUTCDay() + 6) % 7; // lunes = 0
+  const inicio = sumarDias(primero.toISOString().slice(0, 10), -offset);
+  const diasMes = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const total = Math.ceil((offset + diasMes) / 7) * 7;
+  return Array.from({ length: total }, (_, i) => sumarDias(inicio, i));
+}
+
+const moverMes = (mes: string, n: number) => {
+  const [y, m] = mes.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
 
 export default function Calendario() {
   const { reels, repo, call, loaded } = useStore();
-  const [verPasados, setVerPasados] = useState(false);
+  const hoy = hoyAR().dia;
+  const [mes, setMes] = useState(hoy.slice(0, 7));
+  const [sel, setSel] = useState(hoy);
   const [busyDia, setBusyDia] = useState("");
   const [msg, setMsg] = useState("");
-  const hoy = hoyAR().dia;
 
   const porDia = useMemo(() => {
     const m = new Map<string, ReelVista[]>();
@@ -23,12 +44,14 @@ export default function Calendario() {
       if (!m.has(d)) m.set(d, []);
       m.get(d)!.push(r);
     }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    return m;
   }, [reels]);
 
-  const futuros = porDia.filter(([d]) => d >= hoy);
-  const pasados = porDia.filter(([d]) => d < hoy).reverse();
   const sinCaption = reels.filter((r) => r.estadoReel === "sin_caption").length;
+  const celdas = grilla(mes);
+  const lista = porDia.get(sel) ?? [];
+  const movibles = lista.filter((r) => !bloqueado(r) && new Date(r.programado).getTime() > Date.now() + 120000).length;
+  const [y, m] = mes.split("-").map(Number);
 
   async function repartirDia(dia: string) {
     setBusyDia(dia);
@@ -40,7 +63,7 @@ export default function Calendario() {
     <>
       <PageTitle
         title="Calendario"
-        sub="Lo que está programado, día por día. Tocá un reel para cambiar el caption, moverlo o borrarlo."
+        sub="Tocá un día para ver sus reels. Desde ahí cambiás el caption, movés o borrás."
         right={
           <Link href="/">
             <Btn variant="accent">Programar más</Btn>
@@ -49,75 +72,118 @@ export default function Calendario() {
       />
       {sinCaption > 0 && (
         <div className="mb-5 rounded-lg border border-durazno bg-durazno/20 px-4 py-2.5 text-sm text-terracota">
-          Hay <b>{sinCaption}</b> reel{sinCaption > 1 ? "s" : ""} con el caption de respaldo. Escribile <b>"captions"</b> a Claude para que los escriba.
+          Hay <b>{sinCaption}</b> reel{sinCaption > 1 ? "s" : ""} con el caption de respaldo (su producto no tiene banco de captions).
         </div>
       )}
       {msg && <div className="mb-4 rounded-lg border border-durazno bg-durazno/20 px-4 py-2 text-sm text-terracota">{msg}</div>}
 
-      {!loaded ? (
-        <div className="flex items-center gap-2 text-sm text-pizarra">
-          <Loader2 className="size-4 animate-spin" /> Cargando…
+      <Card>
+        <div className="mb-4 flex items-center justify-between">
+          <button onClick={() => setMes(moverMes(mes, -1))} className="grid size-9 place-items-center rounded-lg hover:bg-arena" title="Mes anterior">
+            <ChevronLeft className="size-5" />
+          </button>
+          <div className="text-center">
+            <h2 className="text-lg font-semibold">
+              {MESES[m - 1]} {y}
+            </h2>
+            {mes !== hoy.slice(0, 7) && (
+              <button onClick={() => { setMes(hoy.slice(0, 7)); setSel(hoy); }} className="text-xs font-semibold text-terracota hover:underline">
+                Volver a hoy
+              </button>
+            )}
+          </div>
+          <button onClick={() => setMes(moverMes(mes, 1))} className="grid size-9 place-items-center rounded-lg hover:bg-arena" title="Mes siguiente">
+            <ChevronRight className="size-5" />
+          </button>
         </div>
-      ) : futuros.length === 0 ? (
-        <Card>
-          <p className="text-sm text-pizarra">
-            No hay nada programado.{" "}
-            <Link href="/" className="font-semibold text-terracota underline">
-              Subí una tanda
-            </Link>
-            .
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {futuros.map(([dia, lista]) => {
-            const movibles = lista.filter((r) => !bloqueado(r) && new Date(r.programado).getTime() > Date.now() + 120000).length;
+
+        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold tracking-wide text-pizarra uppercase">
+          {DIAS_SEM.map((d) => (
+            <div key={d} className="py-1">
+              {d}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {celdas.map((d) => {
+            const delMes = d.slice(0, 7) === mes;
+            const rs = porDia.get(d) ?? [];
+            const pub = rs.filter((r) => r.estadoReel === "publicado").length;
+            const err = rs.filter((r) => r.estadoReel === "error" || r.estadoReel === "parcial").length;
+            const pasado = d < hoy;
+            const esHoy = d === hoy;
+            const activo = d === sel;
             return (
-              <Card key={dia}>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold">{etiquetaDia(dia)}</h2>
-                    <p className="text-xs text-pizarra">
-                      {lista.length} reels · {lista.filter((r) => r.estadoReel === "publicado").length} publicados
-                    </p>
+              <button
+                key={d}
+                onClick={() => {
+                  setSel(d);
+                  if (!delMes) setMes(d.slice(0, 7));
+                }}
+                className={`flex min-h-[74px] flex-col items-start rounded-lg border p-1.5 text-left transition sm:min-h-[92px] sm:p-2 ${
+                  activo ? "border-petroleo bg-petroleo text-crema" : rs.length ? "border-terracota/30 bg-durazno/15 hover:bg-durazno/30" : "border-niebla/20 bg-white/50 hover:bg-white"
+                } ${!delMes ? "opacity-40" : pasado && !activo ? "opacity-70" : ""}`}
+              >
+                <span
+                  className={`grid size-6 place-items-center rounded-full text-xs font-semibold ${
+                    esHoy ? (activo ? "bg-crema text-petroleo" : "bg-terracota text-crema") : ""
+                  }`}
+                >
+                  {Number(d.slice(8))}
+                </span>
+                {rs.length > 0 ? (
+                  <div className="mt-auto w-full">
+                    <div className={`text-sm font-bold sm:text-base ${activo ? "text-crema" : "text-petroleo"}`}>{rs.length}</div>
+                    <div className={`text-[10px] leading-tight sm:text-[11px] ${activo ? "text-crema/80" : "text-pizarra"}`}>
+                      {rs.length === 1 ? "reel" : "reels"}
+                      {pub > 0 && ` · ${pub} ✓`}
+                    </div>
+                    {err > 0 && <div className="mt-0.5 text-[10px] font-semibold text-terracota">{err} con error</div>}
                   </div>
-                  {movibles > 1 && (
-                    <Btn variant="ghost" onClick={() => repartirDia(dia)} disabled={!!busyDia}>
-                      {busyDia === dia ? <Loader2 className="size-4 animate-spin" /> : <Shuffle className="size-4" />} Repartir parejo
-                    </Btn>
-                  )}
-                </div>
-                <div className="divide-y divide-niebla/20">
-                  {lista.map((r) => (
-                    <Fila key={r.id} r={r} repo={repo} />
-                  ))}
-                </div>
-              </Card>
+                ) : (
+                  <span className={`mt-auto text-[10px] ${activo ? "text-crema/70" : "text-niebla"}`}>{delMes && !pasado ? "libre" : ""}</span>
+                )}
+              </button>
             );
           })}
         </div>
-      )}
+      </Card>
 
-      {pasados.length > 0 && (
-        <div className="mt-8">
-          <button onClick={() => setVerPasados(!verPasados)} className="text-sm font-semibold text-pizarra hover:text-petroleo">
-            {verPasados ? "Ocultar" : "Ver"} días anteriores ({pasados.reduce((n, [, l]) => n + l.length, 0)} reels)
-          </button>
-          {verPasados && (
-            <div className="mt-3 space-y-4">
-              {pasados.map(([dia, lista]) => (
-                <Card key={dia} title={etiquetaDia(dia)}>
-                  <div className="divide-y divide-niebla/20">
-                    {lista.map((r) => (
-                      <Fila key={r.id} r={r} repo={repo} />
-                    ))}
-                  </div>
-                </Card>
+      <Card className="mt-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">{etiquetaDia(sel)}</h2>
+            <p className="text-xs text-pizarra">
+              {lista.length ? `${lista.length} reels · ${lista.filter((r) => r.estadoReel === "publicado").length} publicados` : "No hay nada programado este día."}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {movibles > 1 && (
+              <Btn variant="ghost" onClick={() => repartirDia(sel)} disabled={!!busyDia}>
+                {busyDia === sel ? <Loader2 className="size-4 animate-spin" /> : <Shuffle className="size-4" />} Repartir parejo
+              </Btn>
+            )}
+            {sel >= hoy && (
+              <Link href={`/?dia=${sel}`}>
+                <Btn variant="ghost">Programar este día</Btn>
+              </Link>
+            )}
+          </div>
+        </div>
+        {!loaded ? (
+          <div className="flex items-center gap-2 text-sm text-pizarra">
+            <Loader2 className="size-4 animate-spin" /> Cargando…
+          </div>
+        ) : (
+          lista.length > 0 && (
+            <div className="divide-y divide-niebla/20">
+              {lista.map((r) => (
+                <Fila key={r.id} r={r} repo={repo} />
               ))}
             </div>
-          )}
-        </div>
-      )}
+          )
+        )}
+      </Card>
     </>
   );
 }

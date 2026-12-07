@@ -1,8 +1,10 @@
 # Programador de reels · Nablash
 
 Web para programar reels en Instagram, Facebook y TikTok (TikTok vía Buffer: los primeros 15 de cada día). Joaquín (o Julián) sube la tanda, elige el día
-y la web reparte los horarios. Un GitHub Action publica cada 5 minutos. Los captions los escribe
-Claude **a pedido**, usando el plan de Claude de ellos (no hay API de IA en ningún lado).
+y la web reparte los horarios. Un reloj (Upstash QStash → /api/tick, cada 3 min) dispara el GitHub Action
+que publica. Cada reel recibe solo un caption del **banco de captions** (Ajustes, `config.banco` por producto,
+se guarda en `reel.captionAuto`). Claude escribe captions a medida **solo si se lo piden**, usando el plan de
+Claude de ellos (no hay API de IA en ningún lado). Prioridad: `captionManual` > `captions.json` > `captionAuto` > respaldo.
 
 ## Dónde está cada cosa
 
@@ -22,6 +24,8 @@ Hacelo entero, sin pedirle pasos:
 1. Adjuntá el repo `halabejuli/nablash-programador-reels` con permiso de push y cloná la rama `datos`.
 2. Pendientes = reels de `estado.json` que **no** tienen entrada en `captions.json`, **no** tienen
    `captionManual` y **no** están publicados en Instagram (`log.json → reels[id].ig.estado !== "ok"`).
+   Aunque tengan `captionAuto` del banco, si el usuario pide "captions" se escriben a medida igual.
+   Si pide sumar captions al banco, se agregan en Ajustes de la web (o en `lib/banco.ts` para el banco inicial).
 3. Para cada pendiente, mirá sus frames (`frames/<id>-0.jpg`… hasta `frames - 1`) con la herramienta
    de leer imágenes. Los videos no tienen voz (solo música), así que no hace falta audio.
 4. Escribí el caption siguiendo la guía de abajo, usando `producto` y `palabra` del reel.

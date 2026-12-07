@@ -1,4 +1,6 @@
 // Tipos compartidos entre la web, el publicador (GitHub Actions) y la sesión de captions.
+import { BANCO_SACACORCHOS } from "./banco";
+
 // Todo vive en la rama `datos` del repo:
 //   estado.json   → lo escribe la web (config + reels programados)
 //   captions.json → lo escribe Claude cuando le pedís "captions"
@@ -15,7 +17,8 @@ export type Config = {
   tiktok: boolean; // publicar también en TikTok (vía Buffer), los primeros TIKTOK_MAX_DIA de cada día
   tiktokIA: boolean; // marcar en TikTok que el video está hecho con IA
   productos: Producto[];
-  respaldo: string; // caption si Claude todavía no escribió uno. {PALABRA} se reemplaza.
+  respaldo: string; // caption si no hay ninguno del banco ni de Claude. {PALABRA} se reemplaza.
+  banco: Record<string, string[]>; // captions de backup por producto, se asignan solos al programar
 };
 
 export type Reel = {
@@ -29,6 +32,7 @@ export type Reel = {
   frames: number; // cuántos cuadros hay en frames/<id>-<n>.jpg
   creado: string;
   captionManual?: string; // si lo editaste a mano, gana sobre el de Claude
+  captionAuto?: string; // el que le tocó del banco al programarlo
   videoBorrado?: boolean; // la web borra el video de Blob cuando ya se publicó en todas las redes
 };
 
@@ -55,6 +59,7 @@ export const DEFAULT_CONFIG: Config = {
   tiktok: true,
   tiktokIA: true,
   productos: [{ nombre: "Sacacorchos eléctrico", palabra: "VINO" }],
+  banco: { "Sacacorchos eléctrico": BANCO_SACACORCHOS },
   respaldo:
     "Hasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil",
 };
@@ -64,6 +69,8 @@ export function normalizeConfig(c: Partial<Config> | undefined): Config {
   const okHora = (h: string) => /^\d{2}:\d{2}$/.test(h);
   if (!okHora(x.inicio)) x.inicio = DEFAULT_CONFIG.inicio;
   if (!okHora(x.fin)) x.fin = DEFAULT_CONFIG.fin;
+  x.banco = x.banco && typeof x.banco === "object" ? x.banco : { ...DEFAULT_CONFIG.banco };
+  for (const k of Object.keys(x.banco)) x.banco[k] = (x.banco[k] ?? []).map((t) => String(t).trim()).filter(Boolean);
   x.productos = (x.productos ?? []).filter((p) => p?.nombre?.trim()).map((p) => ({ nombre: p.nombre.trim(), palabra: (p.palabra ?? "").trim().toUpperCase() }));
   return x;
 }
@@ -73,7 +80,7 @@ export type EstadoReel = "sin_caption" | "listo" | "publicando" | "publicado" | 
 
 export type ReelVista = Reel & {
   caption: string; // el que se va a publicar
-  captionOrigen: "manual" | "claude" | "respaldo";
+  captionOrigen: "manual" | "claude" | "banco" | "respaldo";
   estadoReel: EstadoReel;
   ig?: Publicacion;
   fb?: Publicacion;
@@ -85,6 +92,7 @@ export function captionDe(r: Reel, captions: CaptionsFile, cfg: Config): { texto
   if (r.captionManual?.trim()) return { texto: r.captionManual, origen: "manual" };
   const c = captions[r.id]?.texto;
   if (c?.trim()) return { texto: c, origen: "claude" };
+  if (r.captionAuto?.trim()) return { texto: r.captionAuto.replaceAll("{PALABRA}", r.palabra || "INFO"), origen: "banco" };
   return { texto: cfg.respaldo.replaceAll("{PALABRA}", r.palabra || "INFO"), origen: "respaldo" };
 }
 
@@ -132,3 +140,29 @@ export function vista(e: Estado, captions: CaptionsFile, log: LogFile): ReelVist
 
 /** Un reel ya no se puede tocar cuando empezó a publicarse. */
 export const bloqueado = (r: ReelVista) => r.estadoReel === "publicado" || r.estadoReel === "parcial" || !!r.ig || !!r.fb || !!r.tk;
+
+/**
+ * Elige captions del banco para reels nuevos: primero los menos usados, nunca dos iguales el mismo día.
+ * `usados` = captionAuto de los reels que ya existen.
+ */
+export function elegirDelBanco(banco: string[], usados: { texto: string; dia: string }[], nuevos: { dia: string }[], rnd = Math.random): (string | undefined)[] {
+  if (!banco.length) return nuevos.map(() => undefined);
+  const cuenta = new Map(banco.map((t) => [t, 0]));
+  const porDia = new Map<string, Set<string>>();
+  const marcar = (t: string, dia: string) => {
+    if (cuenta.has(t)) cuenta.set(t, cuenta.get(t)! + 1);
+    if (!porDia.has(dia)) porDia.set(dia, new Set());
+    porDia.get(dia)!.add(t);
+  };
+  usados.forEach((u) => marcar(u.texto, u.dia));
+  return nuevos.map(({ dia }) => {
+    const ese = porDia.get(dia) ?? new Set();
+    let pool = banco.filter((t) => !ese.has(t));
+    if (!pool.length) pool = banco;
+    const min = Math.min(...pool.map((t) => cuenta.get(t)!));
+    const opciones = pool.filter((t) => cuenta.get(t) === min);
+    const t = opciones[Math.floor(rnd() * opciones.length)];
+    marcar(t, dia);
+    return t;
+  });
+}

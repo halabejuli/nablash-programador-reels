@@ -107,7 +107,46 @@ export default function Ajustes() {
           </button>
         </Card>
 
-        <Card title="Caption de respaldo" help="Se usa si llega la hora de publicar y Claude todavía no escribió el caption. {PALABRA} se cambia por la del producto." className="lg:col-span-2">
+        <Card
+          title="Banco de captions"
+          help="Cada reel nuevo recibe uno de estos captions al programarlo: primero los menos usados y nunca dos iguales el mismo día. Separalos con una línea que tenga solo ---. {PALABRA} se cambia por la del producto."
+          className="lg:col-span-2"
+        >
+          {c.productos.length === 0 && <p className="text-sm text-pizarra">Cargá un producto para armar su banco.</p>}
+          <div className="space-y-5">
+            {c.productos
+              .filter((p) => p.nombre.trim())
+              .map((p) => {
+                const lista = c.banco[p.nombre] ?? [];
+                return (
+                  <div key={p.nombre}>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-sm font-semibold">{p.nombre}</span>
+                      <span className="text-xs text-pizarra">{lista.length} captions</span>
+                    </div>
+                    <textarea
+                      defaultValue={lista.join("\n---\n")}
+                      key={`${p.nombre}-${lista.length}`}
+                      onBlur={(e) =>
+                        set("banco", {
+                          ...c.banco,
+                          [p.nombre]: e.target.value
+                            .split(/\n\s*---\s*\n/)
+                            .map((t) => t.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      rows={12}
+                      className="w-full rounded-lg border border-niebla/40 bg-white p-3 font-mono text-xs leading-relaxed"
+                      placeholder={"Primer caption\n---\nSegundo caption"}
+                    />
+                  </div>
+                );
+              })}
+          </div>
+        </Card>
+
+        <Card title="Caption de respaldo" help="Solo se usa si el producto no tiene banco de captions. {PALABRA} se cambia por la del producto." className="lg:col-span-2">
           <textarea value={c.respaldo} onChange={(e) => set("respaldo", e.target.value)} rows={5} className="w-full rounded-lg border border-niebla/40 bg-white p-3 text-sm" />
         </Card>
       </div>

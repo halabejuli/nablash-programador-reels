@@ -1,7 +1,8 @@
 import { cambiar, leerTodo } from "@/lib/github";
 import { bloqueados, enHueco, fallo, guard, repartirDia, respuesta } from "@/lib/servidor";
 import { aISO, aMin } from "@/lib/horarios";
-import type { Reel } from "@/lib/tipos";
+import { elegirDelBanco, type Reel } from "@/lib/tipos";
+import { deISO } from "@/lib/horarios";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,6 +49,17 @@ export async function POST(req: Request) {
           enHueco(e, dia, nuevos[0].id);
         } else {
           repartirDia(e, dia, fijos, nuevos.map((n) => n.id));
+        }
+        // Caption automático del banco del producto (sin repetir en el día, primero los menos usados).
+        const porProducto = new Map<string, Reel[]>();
+        for (const n of nuevos) porProducto.set(n.producto, [...(porProducto.get(n.producto) ?? []), n]);
+        for (const [producto, lista] of porProducto) {
+          const banco = e.config.banco[producto] ?? [];
+          const usados = e.reels
+            .filter((x) => x.producto === producto && x.captionAuto && !lista.includes(x))
+            .map((x) => ({ texto: x.captionAuto!, dia: deISO(x.programado).dia }));
+          const elegidos = elegirDelBanco(banco, usados, lista.map((n) => ({ dia: deISO(n.programado).dia })));
+          lista.forEach((n, i) => elegidos[i] && (n.captionAuto = elegidos[i]));
         }
       },
       extra

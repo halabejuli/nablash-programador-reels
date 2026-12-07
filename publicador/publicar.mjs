@@ -36,6 +36,7 @@ const cfg = { facebook: true, tiktok: true, tiktokIA: true, respaldo: "", ...est
 function captionDe(r) {
   if (r.captionManual?.trim()) return r.captionManual;
   if (captions[r.id]?.texto?.trim()) return captions[r.id].texto;
+  if (r.captionAuto?.trim()) return r.captionAuto.replaceAll("{PALABRA}", r.palabra || "INFO");
   return (cfg.respaldo || "").replaceAll("{PALABRA}", r.palabra || "INFO");
 }
 
