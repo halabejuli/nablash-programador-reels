@@ -4,7 +4,7 @@ import { isAuthed } from "./auth";
 import { del } from "@vercel/blob";
 import { cambiar, leerTodo } from "./github";
 import { asegurarReloj } from "./reloj";
-import { Estado, LogFile, vista } from "./tipos";
+import { Estado, LogFile, elegirDelBanco, vista } from "./tipos";
 import { aISO, deISO, hueco, repartir } from "./horarios";
 
 export async function guard() {
@@ -21,6 +21,27 @@ export function fallo(e: unknown) {
 export async function respuesta() {
   await asegurarReloj();
   let { estado, captions, log } = await leerTodo();
+  // Reels pendientes sin caption del banco (programados antes de que existiera, o de un producto que recién tiene banco).
+  const sinBanco = estado.reels.filter(
+    (r) => !r.captionAuto && !log.reels[r.id]?.ig && new Date(r.programado).getTime() > Date.now() + 60e3 && (estado.config.banco[r.producto]?.length ?? 0) > 0
+  );
+  if (sinBanco.length) {
+    try {
+      estado = await cambiar(`Captions del banco para ${sinBanco.length} reel(s)`, (e) => {
+        const ids = new Set(sinBanco.map((r) => r.id));
+        const objetivo = e.reels.filter((r) => ids.has(r.id) && !r.captionAuto).sort((a, b) => a.programado.localeCompare(b.programado));
+        for (const producto of new Set(objetivo.map((r) => r.producto))) {
+          const lista = objetivo.filter((r) => r.producto === producto);
+          const usados = e.reels.filter((r) => r.producto === producto && r.captionAuto).map((r) => ({ texto: r.captionAuto!, dia: deISO(r.programado).dia }));
+          const elegidos = elegirDelBanco(e.config.banco[producto] ?? [], usados, lista.map((r) => ({ dia: deISO(r.programado).dia })));
+          lista.forEach((r, i) => elegidos[i] && (r.captionAuto = elegidos[i]));
+        }
+      });
+    } catch (e) {
+      console.error("No se pudieron asignar captions del banco", e);
+    }
+  }
+
   // Videos ya publicados en todas las redes: se borran de Vercel Blob para no ocupar espacio.
   const publicados = vista(estado, captions, log).filter((r) => r.estadoReel === "publicado" && !r.videoBorrado);
   if (publicados.length) {
