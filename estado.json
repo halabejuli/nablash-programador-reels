@@ -69,18 +69,5 @@
   },
   "respaldo": "Hasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
  },
- "reels": [
-  {
-   "id": "mxdu6gr6pcr8",
-   "nombre": "Reel51_G3_SE3.mp4",
-   "url": "https://nb5s8zmgavqgc4vv.public.blob.vercel-storage.com/reels/mxdu6gr6pcr8-Reel51_G3_SE3-u4iFDRNceXoBW3GEzu5b8fFwhUqTPg.mp4",
-   "size": 16104441,
-   "producto": "Sacacorchos eléctrico",
-   "palabra": "VINO",
-   "programado": "2026-12-14T18:00:00.000Z",
-   "frames": 3,
-   "creado": "2026-12-07T22:23:05.054Z",
-   "captionAuto": "El detalle que cambia cualquier comida en casa: abrir el vino sin esfuerzo y sin romper el corcho.\n\nHasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
-  }
- ]
+ "reels": []
 }
