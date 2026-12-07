@@ -11,15 +11,17 @@ Los captions los escribe Claude a pedido (ver `CLAUDE.md`).
 |---|---|---|
 | Web | Vercel | Subir videos (a Vercel Blob), elegir día, calendario, ajustes |
 | Datos | rama `datos` de este repo | `estado.json`, `captions.json`, `log.json`, `frames/` |
-| Publicador | `.github/workflows/publicar.yml` | Publica en IG + FB lo que ya tiene que salir y borra el video |
+| Publicador | `.github/workflows/publicar.yml` | Publica en IG + FB + TikTok lo que ya tiene que salir |
+| Reloj | Upstash QStash → `/api/tick` cada 3 min | Dispara el publicador cuando hay algo para hacer (el cron de GitHub no es confiable) |
 
 ## Variables de la web (Vercel)
 
 | Variable | Para qué |
 |---|---|
 | `APP_PASSWORD` | Contraseña para entrar |
-| `GITHUB_TOKEN` | Token fine-grained de GitHub con *Contents: Read and write* solo sobre este repo |
+| `GITHUB_TOKEN` | Token fine-grained de GitHub con *Contents* y *Actions: Read and write* solo sobre este repo |
 | `BLOB_READ_WRITE_TOKEN` | Se carga solo al conectar un Blob store en Vercel → Storage |
+| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Se cargan solos al conectar Upstash QStash desde el Marketplace de Vercel. El schedule se crea solo al abrir la web |
 
 ## Secretos del publicador (GitHub → Settings → Secrets → Actions)
 

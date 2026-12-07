@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "./auth";
 import { del } from "@vercel/blob";
 import { cambiar, leerTodo } from "./github";
+import { asegurarReloj } from "./reloj";
 import { Estado, LogFile, vista } from "./tipos";
 import { aISO, deISO, hueco, repartir } from "./horarios";
 
@@ -18,6 +19,7 @@ export function fallo(e: unknown) {
 
 /** Respuesta estándar con todo lo que necesita la web. */
 export async function respuesta() {
+  await asegurarReloj();
   let { estado, captions, log } = await leerTodo();
   // Videos ya publicados en todas las redes: se borran de Vercel Blob para no ocupar espacio.
   const publicados = vista(estado, captions, log).filter((r) => r.estadoReel === "publicado" && !r.videoBorrado);
