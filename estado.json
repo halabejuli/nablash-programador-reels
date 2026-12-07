@@ -5,6 +5,8 @@
   "fin": "23:00",
   "variacion": true,
   "facebook": true,
+  "tiktok": true,
+  "tiktokIA": true,
   "productos": [
    {
     "nombre": "Sacacorchos eléctrico",
