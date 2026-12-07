@@ -15,17 +15,5 @@
   ],
   "respaldo": "Hasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
  },
- "reels": [
-  {
-   "id": "mxdu1l2huptv",
-   "nombre": "prueba-claude.mp4",
-   "url": "https://nb5s8zmgavqgc4vv.public.blob.vercel-storage.com/reels/mxdu1l2huptv-prueba-claude-rUsBm3bPLRUTgAMINPGIpmRANAprc1.mp4",
-   "size": 103726,
-   "producto": "Sacacorchos eléctrico",
-   "palabra": "VINO",
-   "programado": "2026-12-14T18:00:00.000Z",
-   "frames": 3,
-   "creado": "2026-12-07T22:19:29.402Z"
-  }
- ]
+ "reels": []
 }
