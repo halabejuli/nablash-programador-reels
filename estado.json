@@ -69,5 +69,18 @@
   },
   "respaldo": "Hasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
  },
- "reels": []
+ "reels": [
+  {
+   "id": "mxeuntpj4snv",
+   "nombre": "Reel72_SF12_SE12.mp4",
+   "url": "https://nb5s8zmgavqgc4vv.public.blob.vercel-storage.com/reels/mxeuntpj4snv-Reel72_SF12_SE12-XlSv56ye5dQokh91cmnYTEor123psQ.mp4",
+   "size": 27110320,
+   "producto": "Sacacorchos eléctrico",
+   "palabra": "VINO",
+   "programado": "2026-12-15T18:00:00.000Z",
+   "frames": 3,
+   "creado": "2026-12-08T15:24:28.267Z",
+   "captionAuto": "El brindis no puede esperar 🥂\nUn botón y el vino está abierto en segundos.\n🍷 Comentá {PALABRA} y te llega el link por privado, o entrá desde el link del perfil\n🚚 Envío gratis a todo el país · Hasta 15% OFF en tu primera compra"
+  }
+ ]
 }
