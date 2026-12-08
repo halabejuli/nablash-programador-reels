@@ -6,7 +6,7 @@
   "variacion": true,
   "facebook": true,
   "tiktok": true,
-  "tiktokIA": true,
+  "tiktokIA": false,
   "productos": [
    {
     "nombre": "Sacacorchos eléctrico",
