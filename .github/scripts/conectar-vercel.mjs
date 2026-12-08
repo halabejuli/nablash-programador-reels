@@ -14,14 +14,30 @@ const api = async (path, init = {}) => {
 
 // Buscar en qué team está el proyecto.
 let team = "";
-const teams = (await api("/v2/teams")).teams ?? [];
-for (const t of [{ id: "" }, ...teams]) {
+const candidatos = new Set([""]);
+try {
+  const u = (await api("/v2/user")).user ?? {};
+  if (u.defaultTeamId) candidatos.add(u.defaultTeamId);
+} catch {}
+try {
+  for (const t of (await api("/v2/teams")).teams ?? []) candidatos.add(t.id);
+} catch {}
+try {
+  // Un token de un solo team: el endpoint de tokens dice a qué team pertenece.
+  const t = (await api("/v5/user/tokens/current")).token ?? {};
+  for (const sc of t.scopes ?? []) if (sc.teamId) candidatos.add(sc.teamId);
+  if (t.teamId) candidatos.add(t.teamId);
+} catch {}
+let encontrado = false;
+for (const id of candidatos) {
   try {
-    await api(`/v9/projects/${PROYECTO}${t.id ? `?teamId=${t.id}` : ""}`);
-    team = t.id;
+    await api(`/v9/projects/${PROYECTO}${id ? `?teamId=${id}` : ""}`);
+    team = id;
+    encontrado = true;
     break;
   } catch {}
 }
+if (!encontrado) throw new Error(`No encontré el proyecto. Probé ${candidatos.size} scopes.`);
 const q = team ? `teamId=${team}` : "";
 const proyecto = await api(`/v9/projects/${PROYECTO}?${q}`);
 console.log(`Proyecto encontrado (${proyecto.id})`);
