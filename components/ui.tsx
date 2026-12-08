@@ -92,23 +92,3 @@ export function Btn({
 }
 
 
-export const ESTADO_LABEL: Record<string, string> = {
-  sin_caption: "Sin caption",
-  listo: "Listo",
-  publicando: "Publicando",
-  publicado: "Publicado",
-  parcial: "Falta una red",
-  error: "Error",
-};
-export const ESTADO_CLS: Record<string, string> = {
-  sin_caption: "bg-durazno/40 text-terracota",
-  listo: "bg-petroleo text-crema",
-  publicando: "bg-arena text-petroleo",
-  publicado: "bg-emerald-700/90 text-white",
-  parcial: "bg-terracota text-crema",
-  error: "bg-terracota text-crema",
-};
-
-export function Badge({ estado }: { estado: string }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTADO_CLS[estado]}`}>{ESTADO_LABEL[estado]}</span>;
-}

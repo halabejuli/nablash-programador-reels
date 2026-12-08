@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Check, Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { IconFB, IconIG, IconTK } from "@/components/redes";
 import { useStore } from "@/components/store";
 import { Btn, Card, PageTitle } from "@/components/ui";
 import type { Config } from "@/lib/tipos";
 
 export default function Ajustes() {
-  const { config, call, loaded, ultimaCorrida, aviso } = useStore();
+  const { config, call, loaded } = useStore();
   const [c, setC] = useState<Config>(config);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -27,10 +28,9 @@ export default function Ajustes() {
     setOk(!e);
   }
 
-  const hace = ultimaCorrida ? Math.round((Date.now() - new Date(ultimaCorrida).getTime()) / 60000) : null;
-
   return (
-    <>
+    <div className="mx-auto max-w-5xl">
+      <Conexiones />
       <PageTitle title="Ajustes" sub="Horario de publicación, productos y caption de respaldo." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Horario de publicación" help="Los reels de cada día se reparten dentro de esta ventana (hora Argentina).">
@@ -57,7 +57,7 @@ export default function Ajustes() {
             <span>
               <b>Publicar también en Facebook</b>
               <br />
-              <span className="text-pizarra">Cada reel se sube a la página de Facebook a la misma hora que en Instagram.</span>
+              <span className="text-pizarra">Cada reel queda programado de verdad en la página de Facebook (lo ves en Business Suite) para la misma hora que en Instagram.</span>
             </span>
           </label>
           <label className="mt-3 flex items-start gap-3 text-sm">
@@ -158,15 +158,61 @@ export default function Ajustes() {
         {msg && <span className="text-sm text-terracota">{msg}</span>}
       </div>
 
-      <Card title="Publicador" className="mt-8">
-        <p className="text-sm text-pizarra">
-          {aviso
-            ? aviso
-            : hace == null
-            ? "Todavía no corrió. Se activa cuando se conecta Meta (Instagram + Facebook)."
-            : `Activo: revisa cada 5 minutos y publica los reels cuya hora ya llegó (último registro hace ${hace} min).`}
-        </p>
-      </Card>
-    </>
+    </div>
+  );
+}
+
+type Salud = {
+  meta: { ok: boolean; pagina?: string; instagram?: string; vence?: string | null; error?: string };
+  tiktok: { ok: boolean; cuenta?: string; error?: string };
+  agenda: boolean;
+};
+
+function Conexiones() {
+  const [s, setS] = useState<Salud | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const probar = async () => {
+    setCargando(true);
+    try {
+      const r = await fetch("/api/conexiones", { cache: "no-store" });
+      setS(await r.json());
+    } catch {}
+    setCargando(false);
+  };
+  useEffect(() => {
+    probar();
+  }, []);
+  const filas = [
+    { Icon: IconIG, n: "Instagram", ok: !!s?.meta.ok, det: s?.meta.instagram ? `@${s.meta.instagram}` : s?.meta.error },
+    { Icon: IconFB, n: "Facebook", ok: !!s?.meta.pagina, det: s?.meta.pagina ?? s?.meta.error },
+    { Icon: IconTK, n: "TikTok (Buffer)", ok: !!s?.tiktok.ok, det: s?.tiktok.cuenta ?? s?.tiktok.error },
+  ];
+  return (
+    <Card className="mb-8">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Conexiones (prueba en vivo)</h2>
+        <button onClick={probar} className="inline-flex items-center gap-1 text-xs font-semibold text-terracota">
+          <RefreshCw className={`size-3.5 ${cargando ? "animate-spin" : ""}`} /> Probar de nuevo
+        </button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {filas.map(({ Icon, n, ok, det }) => (
+          <div key={n} className="flex items-center gap-3 rounded-xl border border-niebla/25 bg-white/70 px-3 py-2.5">
+            <span className={`grid size-8 place-items-center rounded-full ${cargando ? "bg-arena text-pizarra" : ok ? "bg-emerald-700 text-white" : "bg-terracota text-crema"}`}>
+              <Icon className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">{n}</div>
+              <div className="truncate text-xs text-pizarra" title={det}>
+                {cargando ? "Probando…" : det || (ok ? "Conectado" : "Sin conectar")}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {s?.meta.vence && (
+        <p className="mt-2 text-xs text-terracota">La conexión con Meta vence el {new Date(s.meta.vence).toLocaleDateString("es-AR")}. Antes de esa fecha hay que renovarla.</p>
+      )}
+    </Card>
   );
 }

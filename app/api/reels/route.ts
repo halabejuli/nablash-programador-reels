@@ -1,5 +1,5 @@
 import { cambiar, leerTodo } from "@/lib/github";
-import { bloqueados, enHueco, fallo, guard, repartirDia, respuesta } from "@/lib/servidor";
+import { bloqueados, enHueco, fallo, guard, repartirDia, respuesta, sincronizar } from "@/lib/servidor";
 import { aISO, aMin } from "@/lib/horarios";
 import { elegirDelBanco, type Reel } from "@/lib/tipos";
 import { deISO } from "@/lib/horarios";
@@ -18,13 +18,13 @@ export async function POST(req: Request) {
     if (!reels?.length) throw new Error("No hay reels para programar.");
     if (hora && reels.length > 1) throw new Error("La hora a mano es solo para un reel suelto.");
 
-    const { estado, log } = await leerTodo();
-    const fijos = bloqueados(estado, log);
+    const { estado, captions } = await leerTodo();
+    const fijos = bloqueados(estado);
     const extra = reels.flatMap((r) =>
       r.frames.slice(0, 4).map((b64, i) => ({ path: `frames/${r.id}-${i}.jpg`, base64: b64.replace(/^data:image\/\w+;base64,/, "") }))
     );
 
-    await cambiar(
+    const nuevo = await cambiar(
       `Programar ${reels.length} reel(s) para ${dia}`,
       (e) => {
         const ahora = new Date().toISOString();
@@ -64,6 +64,8 @@ export async function POST(req: Request) {
       },
       extra
     );
+    // Facebook queda programado en Meta y se agenda Instagram/TikTok (también los del día que se movieron).
+    await sincronizar(nuevo, nuevo.reels.filter((r) => deISO(r.programado).dia === dia && !fijos.has(r.id)).map((r) => r.id), captions);
     return await respuesta();
   } catch (e) {
     return fallo(e);

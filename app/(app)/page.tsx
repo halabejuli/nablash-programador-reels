@@ -1,365 +1,322 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck2, CheckCircle2, Clock, Film, Loader2, MessageSquareText, Trash2, UploadCloud, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Shuffle } from "lucide-react";
 import { useStore } from "@/components/store";
-import { Btn, Card, PageTitle } from "@/components/ui";
-import { aHHMM, deISO, etiquetaDia, hoyAR, repartir, sumarDias, ventana } from "@/lib/horarios";
-import { mb, nuevoId, sacarFrames, subirVideo } from "@/lib/cliente";
+import { Detalle } from "@/components/detalle";
+import { BadgeReel, Puntos, thumbDe } from "@/components/redes";
+import { celdasMes, moverMes, nombreMes } from "@/components/minical";
+import { aHHMM, aMin, deISO, etiquetaDia, hoyAR, sumarDias, ventana } from "@/lib/horarios";
+import type { ReelVista } from "@/lib/tipos";
 
-type Item = {
-  id: string;
-  file: File;
-  frames?: string[];
-  pct: number;
-  estado: "leyendo" | "listo" | "subiendo" | "subido" | "error";
-  url?: string;
-  error?: string;
+type Vista = "agenda" | "semana" | "mes";
+const HORA_PX = 76;
+const DIAS_CORTO = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+const lunesDe = (d: string) => {
+  const [y, m, dd] = d.split("-").map(Number);
+  const w = (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7;
+  return sumarDias(d, -w);
 };
 
-export default function Programar() {
-  const { config, reels, call, loaded } = useStore();
-  const [items, setItems] = useState<Item[]>([]);
-  const [producto, setProducto] = useState(0);
-  const [dia, setDia] = useState(hoyAR().dia);
-  const [modoHora, setModoHora] = useState<"auto" | "manual">("auto");
-  const [hora, setHora] = useState("12:00");
+function tituloSemana(lunes: string) {
+  const dom = sumarDias(lunes, 6);
+  const f = (d: string, mes: boolean) => {
+    const [y, m, dd] = d.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString("es-AR", { day: "numeric", ...(mes ? { month: "short" } : {}), timeZone: "UTC" });
+  };
+  return `${f(lunes, lunes.slice(5, 7) !== dom.slice(5, 7))} – ${f(dom, true)} ${dom.slice(0, 4)}`;
+}
+
+export default function Calendario() {
+  const { reels, config, repo, loaded, call } = useStore();
+  const router = useRouter();
+  const q = useSearchParams();
+  const hoy = hoyAR().dia;
+  const dia = q.get("dia") || hoy;
+  const [vista, setVistaState] = useState<Vista>("semana");
+  const [abierto, setAbierto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [hechos, setHechos] = useState<{ id: string; thumb?: string; nombre: string }[] | null>(null);
-  const [drag, setDrag] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
 
-  const upd = (id: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
-
-  // Día que viene del calendario (?dia=2026-12-14); si hoy ya no queda horario, arrancar en mañana.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("dia");
-    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q) && q >= hoyAR().dia) return setDia(q);
-    if (loaded && !ventana(dia, config)) setDia(sumarDias(hoyAR().dia, 1));
-  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    const v = q.get("vista") as Vista | null;
+    if (v) setVistaState(v);
+    else if (window.innerWidth < 768) setVistaState("agenda");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function agregar(files: FileList | File[]) {
-    const nuevos: Item[] = [...files]
-      .filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(f.name))
-      .sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }))
-      .map((file) => ({ id: nuevoId(), file, pct: 0, estado: "leyendo" }));
-    if (!nuevos.length) return setMsg("Eso no parece un video. Subí archivos .mp4 o .mov.");
-    setMsg("");
-    setHechos(null);
-    setItems((xs) => [...xs, ...nuevos]);
-    for (const it of nuevos) {
-      try {
-        upd(it.id, { frames: await sacarFrames(it.file), estado: "listo" });
-      } catch (e) {
-        upd(it.id, { estado: "error", error: (e as Error).message });
-      }
+  const ir = (d: string, v: Vista = vista) => {
+    setVistaState(v);
+    router.replace(`/?dia=${d}${v !== "semana" ? `&vista=${v}` : ""}`, { scroll: false });
+  };
+
+  const porDia = useMemo(() => {
+    const m = new Map<string, ReelVista[]>();
+    for (const r of reels) {
+      const d = deISO(r.programado).dia;
+      m.set(d, [...(m.get(d) ?? []), r]);
     }
-  }
+    return m;
+  }, [reels]);
 
-  const dias = useMemo(() => Array.from({ length: 8 }, (_, i) => sumarDias(hoyAR().dia, i)), []);
-  const pendientesDe = (d: string) => reels.filter((r) => deISO(r.programado).dia === d && (r.estadoReel === "listo" || r.estadoReel === "sin_caption"));
-  const totalDe = (d: string) => reels.filter((r) => deISO(r.programado).dia === d).length;
+  const navegar = (n: number) => {
+    if (vista === "mes") ir(moverMes(dia.slice(0, 7), n) + "-01");
+    else ir(sumarDias(dia, vista === "semana" ? 7 * n : 7 * n));
+  };
 
-  const validos = items.filter((i) => i.estado !== "error");
-  const suelto = validos.length === 1;
-  const prod = config.productos[producto] ?? config.productos[0];
-
-  const previa = useMemo(() => {
-    if (!validos.length) return null;
-    const n = pendientesDe(dia).length + validos.length;
-    const mins = repartir(n, dia, { ...config, variacion: false });
-    if (!mins || !mins.length) return { error: "Ese día ya no tiene horario disponible." };
-    const paso = mins.length > 1 ? Math.round((mins[mins.length - 1] - mins[0]) / (mins.length - 1)) : 0;
-    return { n, desde: aHHMM(mins[0]), hasta: aHHMM(mins[mins.length - 1]), paso };
-  }, [validos.length, dia, config, reels]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function programar() {
-    if (!prod) return setMsg("Cargá un producto en Ajustes.");
-    setBusy(true);
-    setMsg("");
-    const lista = itemsRef.current.filter((i) => i.estado !== "error").map((i) => ({ ...i }));
-    const fallas: string[] = [];
-    // Subir de a 2 videos a la vez.
-    let k = 0;
-    await Promise.all(
-      [0, 1].map(async () => {
-        while (k < lista.length) {
-          const it = lista[k++];
-          if (it.url) continue;
-          upd(it.id, { estado: "subiendo", pct: 0 });
-          try {
-            const url = await subirVideo(it.id, it.file, (pct) => upd(it.id, { pct }));
-            it.url = url;
-            upd(it.id, { estado: "subido", url, pct: 100 });
-          } catch (e) {
-            const error = `No se pudo subir: ${(e as Error).message}`;
-            fallas.push(`${it.file.name}: ${(e as Error).message}`);
-            upd(it.id, { estado: "error", error });
-          }
-        }
-      })
-    );
-    // Ojo: usar `lista` (los objetos que acabamos de subir), no el estado de React, que todavía no se actualizó.
-    const subidos = lista.filter((i) => i.url);
-    if (!subidos.length) {
-      setBusy(false);
-      return setMsg(`No se pudo subir ningún video. ${fallas[0] ?? ""}`);
-    }
-    const err = await call("POST", "/api/reels", {
-      dia,
-      hora: suelto && modoHora === "manual" ? hora : undefined,
-      reels: subidos.map((i) => ({
-        id: i.id,
-        nombre: i.file.name,
-        url: i.url,
-        size: i.file.size,
-        producto: prod.nombre,
-        palabra: prod.palabra,
-        frames: i.frames ?? [],
-      })),
-    });
-    setBusy(false);
-    if (err) return setMsg(err);
-    setHechos(subidos.map((i) => ({ id: i.id, thumb: i.frames?.[0], nombre: i.file.name })));
-    setItems((xs) => xs.filter((x) => x.estado === "error"));
-  }
-
-  const resultado = hechos
-    ?.map((h) => ({ ...h, r: reels.find((r) => r.id === h.id) }))
-    .filter((x) => x.r)
-    .sort((a, b) => a.r!.programado.localeCompare(b.r!.programado));
+  const delDia = porDia.get(dia) ?? [];
+  const pendientesDia = delDia.filter((r) => r.estadoReel === "programado" || r.estadoReel === "programando");
+  const titulo = vista === "mes" ? nombreMes(dia.slice(0, 7)) : vista === "semana" ? tituloSemana(lunesDe(dia)) : "Próximos días";
 
   return (
-    <>
-      <PageTitle title="Programar reels" sub="Subí los videos, elegí el día y se reparten solos. Se publican en Instagram, Facebook y TikTok." />
+    <div className="flex h-full flex-col">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="mr-2 text-2xl font-bold tracking-tight">{titulo}</h1>
+        <div className="flex items-center rounded-lg border border-niebla/30 bg-white/80">
+          <button onClick={() => navegar(-1)} className="grid size-9 place-items-center hover:bg-arena/60" aria-label="Anterior">
+            <ChevronLeft className="size-4" />
+          </button>
+          <button onClick={() => ir(hoy)} className="h-9 border-x border-niebla/30 px-3 text-sm font-semibold hover:bg-arena/60">
+            Hoy
+          </button>
+          <button onClick={() => navegar(1)} className="grid size-9 place-items-center hover:bg-arena/60" aria-label="Siguiente">
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+        <div className="ml-auto flex rounded-lg border border-niebla/30 bg-white/80 p-0.5 text-sm font-semibold">
+          {(["agenda", "semana", "mes"] as Vista[]).map((v) => (
+            <button key={v} onClick={() => ir(dia, v)} className={`rounded-md px-3 py-1.5 capitalize transition ${vista === v ? "bg-petroleo text-crema" : "text-pizarra hover:text-petroleo"}`}>
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {resultado && resultado.length > 0 && (
-        <Card className="mb-6 border-emerald-700/30">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="size-5 text-emerald-700" /> {resultado.length} reel{resultado.length > 1 ? "s" : ""} programado{resultado.length > 1 ? "s" : ""}
-            </div>
-            <Link href="/calendario" className="text-sm font-semibold text-terracota hover:underline">
-              Ver calendario →
-            </Link>
+      {/* Barra del día elegido */}
+      <div className="nb-card mb-4 flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="mr-auto">
+          <div className="text-sm font-bold">{etiquetaDia(dia)}</div>
+          <div className="text-xs text-pizarra">
+            {delDia.length
+              ? `${delDia.length} reels · ${delDia.filter((r) => r.estadoReel === "publicado").length} publicados · ${delDia.filter((r) => r.redes.fb.estado === "programado").length} programados en Meta`
+              : "Sin reels"}
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-            {resultado.map(({ id, thumb, r }) => (
-              <div key={id} className="overflow-hidden rounded-lg bg-petroleo text-center text-crema">
-                {thumb && <img src={thumb} alt="" className="aspect-[9/16] w-full object-cover" />}
-                <div className="py-1 text-xs font-semibold">{aHHMM(deISO(r!.programado).min)}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex items-start gap-2 rounded-lg bg-arena/60 p-3 text-sm">
-            <MessageSquareText className="mt-0.5 size-4 shrink-0 text-terracota" />
-            <span>
-              Cada reel ya tiene un caption del banco y se publica solo. Si querés captions hechos a medida mirando cada video, escribile <b>"captions"</b> a Claude.
-            </span>
-          </div>
-        </Card>
+        </div>
+        {pendientesDia.length > 1 && (
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setMsg(await call("POST", "/api/dias", { dia }));
+              setBusy(false);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-niebla/40 bg-white px-3 text-sm font-semibold hover:bg-arena/50 disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Shuffle className="size-4" />} Repartir parejo
+          </button>
+        )}
+        {!!ventana(dia, config) && (
+          <Link href={`/programar?dia=${dia}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-petroleo px-3 text-sm font-semibold text-crema hover:bg-petroleo-osc">
+            <Plus className="size-4" /> Programar este día
+          </Link>
+        )}
+        {msg && <span className="w-full text-sm text-terracota">{msg}</span>}
+      </div>
+
+      {!loaded ? (
+        <div className="grid flex-1 place-items-center py-20 text-pizarra">
+          <Loader2 className="size-6 animate-spin" />
+        </div>
+      ) : vista === "semana" ? (
+        <Semana dia={dia} porDia={porDia} onDia={(d) => ir(d)} onReel={setAbierto} />
+      ) : vista === "mes" ? (
+        <Mes dia={dia} porDia={porDia} repo={repo} onDia={(d) => ir(d, "semana")} />
+      ) : (
+        <Agenda dia={dia} porDia={porDia} repo={repo} onReel={setAbierto} />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDrag(true);
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDrag(false);
-              if (!busy) agregar(e.dataTransfer.files);
-            }}
-            onClick={() => !busy && input.current?.click()}
-            className={`nb-card flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed px-6 py-10 text-center transition ${
-              drag ? "border-terracota bg-durazno/20" : "border-niebla/40 hover:border-terracota/60"
-            }`}
-          >
-            <UploadCloud className="size-9 text-terracota" />
-            <div className="font-semibold">Arrastrá los reels acá o tocá para elegirlos</div>
-            <div className="text-sm text-pizarra">Uno solo o toda la tanda (12, 24…). Se ordenan por nombre de archivo.</div>
-            <input
-              ref={input}
-              type="file"
-              accept="video/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) agregar(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </div>
+      {abierto && <Detalle id={abierto} onClose={() => setAbierto(null)} />}
+    </div>
+  );
+}
 
-          {items.length > 0 && (
-            <Card title={`${validos.length} video${validos.length === 1 ? "" : "s"}`}>
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                {items.map((it, i) => (
-                  <div key={it.id} className="group relative overflow-hidden rounded-lg bg-petroleo text-crema">
-                    {it.frames?.[0] ? (
-                      <img src={it.frames[0]} alt="" className="aspect-[9/16] w-full object-cover" />
-                    ) : (
-                      <div className="grid aspect-[9/16] w-full place-items-center">
-                        {it.estado === "error" ? <Film className="size-6 text-durazno" /> : <Loader2 className="size-5 animate-spin opacity-70" />}
-                      </div>
-                    )}
-                    <div className="absolute top-1 left-1 rounded bg-petroleo/80 px-1.5 text-[11px] font-bold">{i + 1}</div>
-                    {!busy && (
-                      <button
-                        onClick={() => setItems((xs) => xs.filter((x) => x.id !== it.id))}
-                        className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-petroleo/80 opacity-0 transition group-hover:opacity-100"
-                        title="Sacar"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    )}
-                    {(it.estado === "subiendo" || it.estado === "subido") && (
-                      <div className="absolute inset-x-0 bottom-0 h-1.5 bg-petroleo/60">
-                        <div className="h-full bg-durazno transition-all" style={{ width: `${it.pct}%` }} />
-                      </div>
-                    )}
-                    <div className="truncate px-1.5 py-1 text-[11px] text-crema/80" title={it.error || it.file.name}>
-                      {it.estado === "error" ? <span className="text-durazno">{it.error}</span> : `${it.file.name} · ${mb(it.file.size)}`}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {!busy && (
-                <button onClick={() => setItems([])} className="mt-3 inline-flex items-center gap-1 text-xs text-pizarra hover:text-terracota">
-                  <Trash2 className="size-3.5" /> Sacar todos
+function Semana({ dia, porDia, onDia, onReel }: { dia: string; porDia: Map<string, ReelVista[]>; onDia: (d: string) => void; onReel: (id: string) => void }) {
+  const { config } = useStore();
+  const lunes = lunesDe(dia);
+  const dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+  const hoy = hoyAR();
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const mins = dias.flatMap((d) => (porDia.get(d) ?? []).map((r) => deISO(r.programado).min));
+  const hIni = Math.min(Math.floor(aMin(config.inicio) / 60), ...mins.map((m) => Math.floor(m / 60)));
+  const hFin = Math.max(Math.ceil(aMin(config.fin) / 60), ...mins.map((m) => Math.ceil((m + 1) / 60)));
+  const horas = Array.from({ length: hFin - hIni }, (_, i) => hIni + i);
+  const topDe = (m: number) => ((m - hIni * 60) / 60) * HORA_PX;
+
+  useEffect(() => {
+    if (!scroller.current) return;
+    const m = dias.includes(hoy.dia) ? hoy.min - 90 : (porDia.get(dia)?.[0] ? deISO(porDia.get(dia)![0].programado).min - 60 : hIni * 60);
+    scroller.current.scrollTop = Math.max(0, topDe(m));
+  }, [lunes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="nb-card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="overflow-x-auto">
+        <div className="min-w-[860px]">
+          <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-niebla/20 bg-white/60">
+            <div />
+            {dias.map((d, i) => {
+              const n = porDia.get(d)?.length ?? 0;
+              const sel = d === dia;
+              const esHoy = d === hoy.dia;
+              return (
+                <button key={d} onClick={() => onDia(d)} className={`flex items-center justify-center gap-2 border-l border-niebla/15 py-2.5 transition ${sel ? "bg-durazno/25" : "hover:bg-arena/40"}`}>
+                  <span className={`text-xs font-semibold ${esHoy ? "text-terracota" : "text-pizarra"}`}>{DIAS_CORTO[i]}</span>
+                  <span className={`grid size-7 place-items-center rounded-full text-sm font-bold ${esHoy ? "bg-terracota text-crema" : sel ? "bg-petroleo text-crema" : ""}`}>{Number(d.slice(8))}</span>
+                  {n > 0 && <span className="rounded-full bg-arena px-1.5 text-[10px] font-bold text-pizarra">{n}</span>}
                 </button>
-              )}
-            </Card>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <Card title="Producto">
-            <select
-              value={producto}
-              onChange={(e) => setProducto(Number(e.target.value))}
-              className="h-10 w-full rounded-lg border border-niebla/40 bg-white px-3 text-sm"
-            >
-              {config.productos.map((p, i) => (
-                <option key={i} value={i}>
-                  {p.nombre} · comentan {p.palabra || "—"}
-                </option>
-              ))}
-            </select>
-            <p className="mt-2 text-xs text-pizarra">
-              Claude usa la palabra en el CTA ("Comentá {prod?.palabra}…"). Los productos se cargan en{" "}
-              <Link href="/ajustes" className="underline">
-                Ajustes
-              </Link>
-              .
-            </p>
-          </Card>
-
-          <Card title="Día">
-            <div className="grid grid-cols-2 gap-2">
-              {dias.map((d) => {
-                const disp = !!ventana(d, config);
-                const n = totalDe(d);
-                return (
-                  <button
-                    key={d}
-                    disabled={!disp}
-                    onClick={() => setDia(d)}
-                    className={`rounded-lg border px-2.5 py-2 text-left text-xs transition disabled:opacity-40 ${
-                      dia === d ? "border-petroleo bg-petroleo text-crema" : "border-niebla/30 bg-white/60 hover:bg-white"
-                    }`}
-                  >
-                    <div className="font-semibold">{etiquetaDia(d).split(" · ")[0].replace(/,.*/, "")}</div>
-                    <div className={dia === d ? "text-crema/70" : "text-pizarra"}>
-                      {d.slice(8)}/{d.slice(5, 7)} · {n ? `${n} reels` : "vacío"}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <label className="mt-2 flex items-center gap-2 text-xs text-pizarra">
-              Otro día:
-              <input
-                type="date"
-                value={dia}
-                min={hoyAR().dia}
-                onChange={(e) => e.target.value && setDia(e.target.value)}
-                className="h-8 flex-1 rounded-md border border-niebla/40 bg-white px-2 text-sm text-petroleo"
-              />
-            </label>
-          </Card>
-
-          {suelto && (
-            <Card title="Hora">
-              <div className="flex gap-2">
-                <Btn variant={modoHora === "auto" ? "primary" : "ghost"} className="flex-1" onClick={() => setModoHora("auto")}>
-                  Automática
-                </Btn>
-                <Btn variant={modoHora === "manual" ? "primary" : "ghost"} className="flex-1" onClick={() => setModoHora("manual")}>
-                  Elegir
-                </Btn>
-              </div>
-              {modoHora === "manual" ? (
-                <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="mt-3 h-10 w-full rounded-lg border border-niebla/40 bg-white px-3" />
-              ) : (
-                <p className="mt-2 text-xs text-pizarra">Va al hueco libre más grande del día, sin mover a los demás.</p>
-              )}
-            </Card>
-          )}
-
-          <div className="nb-hero rounded-2xl p-5 text-crema">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <CalendarCheck2 className="size-4" /> {etiquetaDia(dia)}
-            </div>
-            {previa && "error" in previa ? (
-              <p className="mt-2 text-sm text-durazno">{previa.error}</p>
-            ) : previa ? (
-              <div className="mt-2 space-y-1 text-sm text-crema/85">
-                {suelto && modoHora === "manual" ? (
-                  <p>
-                    Se publica a las <b>{hora}</b>.
-                  </p>
-                ) : suelto && pendientesDe(dia).length ? (
-                  <p>Se suma en el hueco más grande entre los {pendientesDe(dia).length} reels que ya hay.</p>
-                ) : (
-                  <>
-                    <p>
-                      <b>{previa.n} reels</b> entre las <b>{previa.desde}</b> y las <b>{previa.hasta}</b>
-                      {previa.paso ? `, uno cada ~${previa.paso >= 60 ? `${Math.floor(previa.paso / 60)} h ${previa.paso % 60} min` : `${previa.paso} min`}` : ""}.
-                    </p>
-                    {pendientesDe(dia).length > 0 && <p className="text-xs text-crema/60">Incluye los {pendientesDe(dia).length} que ya estaban: se reparten todos de nuevo.</p>}
-                    {config.variacion && <p className="text-xs text-crema/60">Cada horario se corre unos minutos al azar.</p>}
-                    {config.tiktok && (
-                      <p className="text-xs text-crema/60">
-                        {previa.n > 15 ? "Los primeros 15 del día salen también en TikTok." : "Todos salen también en TikTok."}
-                      </p>
-                    )}
-                  </>
-                )}
-                {previa.n > 25 && <p className="text-xs text-durazno">Ojo: Instagram deja publicar hasta 50 reels por API cada 24 h.</p>}
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-crema/60">Subí videos para ver cómo se reparten.</p>
-            )}
-            <Btn
-              variant="accent"
-              className="mt-4 w-full"
-              disabled={busy || !validos.length || validos.some((i) => i.estado === "leyendo") || (!!previa && "error" in previa)}
-              onClick={programar}
-            >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Clock className="size-4" />}
-              {busy ? "Subiendo…" : `Programar ${validos.length || ""} reel${validos.length === 1 ? "" : "s"}`}
-            </Btn>
-            {msg && <p className="mt-2 text-sm text-durazno">{msg}</p>}
+              );
+            })}
           </div>
         </div>
       </div>
-    </>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-auto" style={{ maxHeight: "calc(100vh - 250px)" }}>
+        <div className="relative grid min-w-[860px] grid-cols-[56px_repeat(7,1fr)]" style={{ height: horas.length * HORA_PX }}>
+          <div className="relative">
+            {horas.map((h, i) => (
+              <div key={h} className="absolute right-2 -translate-y-1/2 text-[11px] font-medium text-niebla" style={{ top: i * HORA_PX }}>
+                {i > 0 && `${String(h).padStart(2, "0")}:00`}
+              </div>
+            ))}
+          </div>
+          {dias.map((d) => {
+            const lista = porDia.get(d) ?? [];
+            return (
+              <div key={d} className={`relative border-l border-niebla/15 ${d === dia ? "bg-durazno/10" : ""} ${d < hoy.dia ? "bg-arena/25" : ""}`}>
+                {horas.map((h, i) => (
+                  <div key={h} className="absolute inset-x-0 border-t border-niebla/10" style={{ top: i * HORA_PX }} />
+                ))}
+                {d === hoy.dia && hoy.min >= hIni * 60 && hoy.min <= hFin * 60 && (
+                  <div className="absolute inset-x-0 z-20 flex items-center" style={{ top: topDe(hoy.min) }}>
+                    <span className="-ml-1 size-2 rounded-full bg-terracota" />
+                    <span className="h-px flex-1 bg-terracota" />
+                  </div>
+                )}
+                {lista.map((r) => {
+                  const m = deISO(r.programado).min;
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => onReel(r.id)}
+                      className={`group absolute inset-x-1 z-10 flex h-[30px] items-center gap-1.5 overflow-hidden rounded-md border-l-[3px] bg-white px-1.5 text-left shadow-sm ring-1 ring-niebla/20 transition hover:z-30 hover:shadow-md ${
+                        r.estadoReel === "publicado"
+                          ? "border-emerald-600"
+                          : r.estadoReel === "error" || r.estadoReel === "parcial"
+                          ? "border-terracota"
+                          : r.estadoReel === "publicando"
+                          ? "border-durazno"
+                          : r.estadoReel === "programando"
+                          ? "border-niebla"
+                          : "border-petroleo"
+                      }`}
+                      style={{ top: topDe(m) - 15 }}
+                      title={r.caption}
+                    >
+                      <span className="text-[11px] font-bold">{aHHMM(m)}</span>
+                      <span className="ml-auto">
+                        <Puntos r={r} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
+
+function Mes({ dia, porDia, repo, onDia }: { dia: string; porDia: Map<string, ReelVista[]>; repo: string; onDia: (d: string) => void }) {
+  const mes = dia.slice(0, 7);
+  const hoy = hoyAR().dia;
+  return (
+    <div className="nb-card overflow-hidden">
+      <div className="grid grid-cols-7 border-b border-niebla/20 bg-white/60 text-center text-xs font-semibold text-pizarra">
+        {DIAS_CORTO.map((d) => (
+          <div key={d} className="py-2">
+            {d}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {celdasMes(mes).map((d) => {
+          const lista = porDia.get(d) ?? [];
+          const fuera = d.slice(0, 7) !== mes;
+          const pub = lista.filter((r) => r.estadoReel === "publicado").length;
+          const err = lista.some((r) => r.estadoReel === "error" || r.estadoReel === "parcial");
+          return (
+            <button
+              key={d}
+              onClick={() => onDia(d)}
+              className={`flex min-h-[112px] flex-col gap-1 border-r border-b border-niebla/15 p-2 text-left transition hover:bg-durazno/15 ${fuera ? "bg-arena/30 text-niebla" : ""} ${d === dia ? "bg-durazno/20" : ""}`}
+            >
+              <span className={`grid size-7 place-items-center rounded-full text-sm font-bold ${d === hoy ? "bg-terracota text-crema" : ""}`}>{Number(d.slice(8))}</span>
+              {lista.length > 0 && (
+                <>
+                  <div className="flex -space-x-2">
+                    {lista.slice(0, 5).map((r) => (
+                      <img key={r.id} src={thumbDe(r, repo)} alt="" className="h-9 w-6 rounded object-cover ring-2 ring-white" />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-semibold text-petroleo">{lista.length} reels</span>
+                  <span className={`text-[10px] ${err ? "text-terracota" : "text-pizarra"}`}>
+                    {err ? "Hay errores" : pub === lista.length ? "Todo publicado" : pub ? `${pub} publicados` : "Programados"}
+                  </span>
+                </>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Agenda({ dia, porDia, repo, onReel }: { dia: string; porDia: Map<string, ReelVista[]>; repo: string; onReel: (id: string) => void }) {
+  const dias = Array.from({ length: 21 }, (_, i) => sumarDias(dia, i)).filter((d) => porDia.has(d));
+  if (!dias.length)
+    return (
+      <div className="nb-card grid place-items-center px-6 py-16 text-center text-sm text-pizarra">
+        No hay reels programados en las próximas 3 semanas.
+        <Link href={`/programar?dia=${dia}`} className="mt-3 font-semibold text-terracota hover:underline">
+          Programar reels →
+        </Link>
+      </div>
+    );
+  return (
+    <div className="space-y-5">
+      {dias.map((d) => (
+        <section key={d}>
+          <h2 className="mb-2 text-sm font-bold">{etiquetaDia(d)}</h2>
+          <div className="nb-card divide-y divide-niebla/15 overflow-hidden">
+            {porDia.get(d)!.map((r) => (
+              <button key={r.id} onClick={() => onReel(r.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-durazno/10">
+                <span className="w-12 text-sm font-bold">{aHHMM(deISO(r.programado).min)}</span>
+                <img src={thumbDe(r, repo)} alt="" className="h-12 w-[27px] shrink-0 rounded object-cover" />
+                <span className="min-w-0 flex-1 truncate text-sm text-pizarra">{r.caption.split("\n")[0]}</span>
+                <span className="hidden sm:block">
+                  <BadgeReel r={r} />
+                </span>
+                <Puntos r={r} size="md" />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+

@@ -1,8 +1,8 @@
 import "server-only";
-import { CaptionsFile, DEFAULT_CONFIG, Estado, LogFile, normalizeConfig } from "./tipos";
+import { CaptionsFile, DEFAULT_CONFIG, Estado, normalizeConfig } from "./tipos";
 
 // La "base de datos" es la rama `datos` del repo. Cada cambio es un commit atómico:
-// si otro (el publicador o Claude) commiteó en el medio, se vuelve a leer y se reintenta.
+// si otro (otro evento o Claude) commiteó en el medio, se vuelve a leer y se reintenta.
 
 const REPO = process.env.GITHUB_REPO || "halabejuli/nablash-programador-reels";
 const BRANCH = process.env.GITHUB_DATA_BRANCH || "datos";
@@ -61,18 +61,13 @@ async function leerJSON<T>(path: string, ref: string, def: T): Promise<T> {
   }
 }
 
-export async function leerTodo(): Promise<{ estado: Estado; captions: CaptionsFile; log: LogFile }> {
+export async function leerTodo(): Promise<{ estado: Estado; captions: CaptionsFile }> {
   const sha = await headSha();
-  if (!sha) return { estado: vacio(), captions: {}, log: { reels: {} } };
-  const [estado, captions, log] = await Promise.all([
-    leerJSON<Estado>("estado.json", sha, vacio()),
-    leerJSON<CaptionsFile>("captions.json", sha, {}),
-    leerJSON<LogFile>("log.json", sha, { reels: {} }),
-  ]);
+  if (!sha) return { estado: vacio(), captions: {} };
+  const [estado, captions] = await Promise.all([leerJSON<Estado>("estado.json", sha, vacio()), leerJSON<CaptionsFile>("captions.json", sha, {})]);
   estado.config = normalizeConfig(estado.config);
   estado.reels ??= [];
-  log.reels ??= {};
-  return { estado, captions, log };
+  return { estado, captions };
 }
 
 type Archivo = { path: string; base64?: string; texto?: string; borrar?: boolean };
@@ -105,7 +100,8 @@ export async function cambiar(mensaje: string, fn: (e: Estado) => Estado | void,
   const extraShas = await enParalelo(extra.filter((a) => !a.borrar), 8, async (a) => ({ path: a.path, sha: await crearBlob(a) }));
   const borrar = extra.filter((a) => a.borrar).map((a) => a.path);
 
-  for (let intento = 0; intento < 5; intento++) {
+  for (let intento = 0; intento < 10; intento++) {
+    if (intento) await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * intento));
     const sha = await headSha();
     let estado: Estado;
     let baseTree: string | undefined;

@@ -1,21 +1,20 @@
 # Programador de reels · Nablash
 
 Web para programar reels en Instagram, Facebook y TikTok (TikTok vía Buffer: los primeros 15 de cada día). Joaquín (o Julián) sube la tanda, elige el día
-y la web reparte los horarios. Un reloj (Upstash QStash → /api/tick, cada 3 min) dispara el GitHub Action
-que publica. Cada reel recibe solo un caption del **banco de captions** (Ajustes, `config.banco` por producto,
+y la web reparte los horarios. Facebook queda **programado de verdad en Meta** apenas se programa; Instagram y
+TikTok se publican al minuto exacto con un disparo puntual de Upstash QStash por reel (`/api/evento`, ver `lib/publicar.ts`). Cada reel recibe solo un caption del **banco de captions** (Ajustes, `config.banco` por producto,
 se guarda en `reel.captionAuto`). Claude escribe captions a medida **solo si se lo piden**, usando el plan de
 Claude de ellos (no hay API de IA en ningún lado). Prioridad: `captionManual` > `captions.json` > `captionAuto` > respaldo.
 
 ## Dónde está cada cosa
 
-- `main`: el código (Next.js en Vercel) + `publicador/` + `.github/workflows/publicar.yml`.
+- `main`: el código (Next.js en Vercel). Toda la publicación corre en Vercel (`lib/meta.ts`, `lib/buffer.ts`, `lib/publicar.ts`).
 - Rama `datos` (la "base de datos", la lee y escribe la web por la API de GitHub):
-  - `estado.json` → lo escribe **solo la web**: config y reels programados.
+  - `estado.json` → lo escribe **solo la web**: config, reels programados y qué pasó en cada red (`reel.fb`, `reel.ig`, `reel.tk`).
   - `captions.json` → lo escribe **solo Claude**: `{ "<id>": { "texto": "...", "fecha": "ISO" } }`.
-  - `log.json` → lo escribe **solo el publicador**: qué se publicó y qué falló.
   - `frames/<id>-0.jpg`, `-1.jpg`, `-2.jpg` → 3 cuadros de cada reel (15%, 50% y 85% del video).
 
-Nunca edites `estado.json` ni `log.json` a mano para escribir captions.
+Nunca edites `estado.json` a mano para escribir captions.
 
 ## Cuando el usuario dice "captions" (o "hacé los captions")
 
@@ -23,7 +22,7 @@ Hacelo entero, sin pedirle pasos:
 
 1. Adjuntá el repo `halabejuli/nablash-programador-reels` con permiso de push y cloná la rama `datos`.
 2. Pendientes = reels de `estado.json` que **no** tienen entrada en `captions.json`, **no** tienen
-   `captionManual` y **no** están publicados en Instagram (`log.json → reels[id].ig.estado !== "ok"`).
+   `captionManual` y **no** están publicados en Instagram (no tienen `reel.ig`) y les faltan más de 10 minutos. Cuando cambia un caption, la web reprograma solo el reel en Facebook.
    Aunque tengan `captionAuto` del banco, si el usuario pide "captions" se escriben a medida igual.
    Si pide sumar captions al banco, se agregan en Ajustes de la web (o en `lib/banco.ts` para el banco inicial).
 3. Para cada pendiente, mirá sus frames (`frames/<id>-0.jpg`… hasta `frames - 1`) con la herramienta
