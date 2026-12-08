@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { IconFB, IconIG, IconTK } from "@/components/redes";
 import { useStore } from "@/components/store";
@@ -13,9 +13,15 @@ export default function Ajustes() {
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
 
-  useEffect(() => setC(config), [config]);
+  // El panel se actualiza solo cada 15 s: no pisar lo que estás editando, solo traer cambios reales.
+  const cfgJson = JSON.stringify(config);
+  const cambiado = useRef(false);
+  useEffect(() => {
+    if (!cambiado.current) setC(config);
+  }, [cfgJson]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = <K extends keyof Config>(k: K, v: Config[K]) => {
+    cambiado.current = true;
     setC((x) => ({ ...x, [k]: v }));
     setOk(false);
   };
@@ -26,6 +32,7 @@ export default function Ajustes() {
     setBusy(false);
     setMsg(e);
     setOk(!e);
+    if (!e) cambiado.current = false;
   }
 
   return (
