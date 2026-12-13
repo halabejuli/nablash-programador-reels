@@ -89,6 +89,18 @@
     "fecha": "2026-12-08T15:24:47.011Z"
    },
    "agenda": "2026-12-15T18:00:00.000Z"
+  },
+  {
+   "id": "mxmcsuci7xra",
+   "nombre": "Reel 26.mp4",
+   "url": "https://nb5s8zmgavqgc4vv.public.blob.vercel-storage.com/reels/mxmcsuci7xra-Reel_26-1vgcmROZJ3sqsolkpzhgm508YDhPKr.mp4",
+   "size": 104181044,
+   "producto": "Sacacorchos eléctrico",
+   "palabra": "VINO",
+   "programado": "2026-12-13T21:30:00.000Z",
+   "frames": 3,
+   "creado": "2026-12-13T21:27:13.753Z",
+   "captionAuto": "Para los que disfrutan el vino, pero no la lucha con el corcho.\n\nHasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
   }
  ]
 }
