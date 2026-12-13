@@ -100,7 +100,12 @@
    "programado": "2026-12-13T21:30:00.000Z",
    "frames": 3,
    "creado": "2026-12-13T21:27:13.753Z",
-   "captionAuto": "Para los que disfrutan el vino, pero no la lucha con el corcho.\n\nHasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil"
+   "captionAuto": "Para los que disfrutan el vino, pero no la lucha con el corcho.\n\nHasta 15% OFF en tu primera compra\nEnvío gratis a todo el país\nComentá {PALABRA} y te mando el link, o conseguilo desde el link de nuestro perfil",
+   "fb": {
+    "estado": "pendiente",
+    "para": "2026-12-13T21:30:00.000Z"
+   },
+   "agenda": "2026-12-13T21:30:00.000Z"
   }
  ]
 }
