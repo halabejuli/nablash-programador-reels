@@ -445,9 +445,14 @@
    "agenda": "2026-12-15T00:00:00.000Z",
    "ig": {
     "estado": "preparando",
-    "container": "18113253899315856",
     "para": "2026-12-15T00:00:00.000Z",
-    "fecha": "2026-12-14T23:55:02.375Z"
+    "error": "Instagram no pudo procesar el video, reintentando",
+    "fecha": "2026-12-15T00:00:11.761Z"
+   },
+   "tk": {
+    "estado": "error",
+    "error": "Invalid post: Video could not be read from its URL.",
+    "fecha": "2026-12-15T00:00:11.473Z"
    }
   },
   {
