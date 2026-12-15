@@ -1,7 +1,7 @@
 import { cambiar, leerTodo } from "@/lib/github";
 import { bloqueados, enHueco, fallo, guard, repartirDia, respuesta, sincronizar } from "@/lib/servidor";
 import { aISO, aMin } from "@/lib/horarios";
-import { elegirDelBanco, type Reel } from "@/lib/tipos";
+import { elegirDelBanco, idsTiktok, type Reel, type Redes } from "@/lib/tipos";
 import { deISO } from "@/lib/horarios";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,8 @@ export async function POST(req: Request) {
   const g = await guard();
   if (g) return g;
   try {
-    const { dia, hora, reels } = (await req.json()) as { dia: string; hora?: string; reels: Entrada[] };
+    const { dia, hora, reels, redes } = (await req.json()) as { dia: string; hora?: string; reels: Entrada[]; redes?: Redes };
+    if (redes && !redes.ig && !redes.fb && !redes.tk) throw new Error("Elegí al menos una red.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new Error("Elegí un día.");
     if (!reels?.length) throw new Error("No hay reels para programar.");
     if (hora && reels.length > 1) throw new Error("La hora a mano es solo para un reel suelto.");
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
           programado: ahora,
           frames: Math.min(r.frames.length, 4),
           creado: ahora,
+          ...(redes ? { salen: { ig: !!redes.ig, fb: !!redes.fb, tk: !!redes.tk } } : {}),
         }));
         e.reels = e.reels.filter((x) => !nuevos.some((n) => n.id === x.id)).concat(nuevos);
         if (hora) {
@@ -49,6 +51,12 @@ export async function POST(req: Request) {
           enHueco(e, dia, nuevos[0].id);
         } else {
           repartirDia(e, dia, fijos, nuevos.map((n) => n.id));
+        }
+        // Si es solo TikTok, que no se pase del tope de 15 por día.
+        if (redes && redes.tk && !redes.ig && !redes.fb) {
+          const tk = idsTiktok(e.reels, e.config);
+          const afuera = nuevos.filter((n) => !tk.has(n.id)).length;
+          if (afuera) throw new Error(`TikTok deja 15 reels por día y ese día ya no entran ${afuera === nuevos.length ? "estos" : afuera}. Elegí otro día o repartilos en dos.`);
         }
         // Caption automático del banco del producto (sin repetir en el día, primero los menos usados).
         const porProducto = new Map<string, Reel[]>();

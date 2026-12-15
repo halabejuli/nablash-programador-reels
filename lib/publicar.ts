@@ -4,7 +4,7 @@ import { cambiar, leerTodo } from "./github";
 import { encolar, hashCorto, type Evento } from "./agenda";
 import { fbBorrar, fbSubir, fbVivo, igCrear, igEstado, igPublicar, metaConectado } from "./meta";
 import { bufferConectado, tkEnviar, tkVivo } from "./buffer";
-import { captionDe, idsTiktok, FB_MAX_ANTICIPO, FB_MIN_ANTICIPO, type Estado, type Reel } from "./tipos";
+import { captionDe, idsTiktok, quiere, FB_MAX_ANTICIPO, FB_MIN_ANTICIPO, type Estado, type Reel } from "./tipos";
 
 const ahoraISO = () => new Date().toISOString();
 const PREP_ANTES = 5 * 60e3;
@@ -41,21 +41,21 @@ export async function sync(id: string) {
   // ---- Facebook ----
   let fbNuevo: Reel["fb"] | undefined | null; // undefined = no tocar, null = borrar
   if (metaConectado() && r.fb?.estado !== "publicado") {
-    const quiere = estado.config.facebook ? (falta >= FB_MIN_ANTICIPO && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
+    const quiereFb = quiere(r, "fb", estado.config) ? (falta >= FB_MIN_ANTICIPO && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
     const vigente = r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === caption;
-    if (r.fb?.videoId && (!vigente || quiere !== "programado")) {
+    if (r.fb?.videoId && (!vigente || quiereFb !== "programado")) {
       await fbBorrar(r.fb.videoId);
       fbNuevo = null;
     }
-    if (quiere === "programado" && !vigente) {
+    if (quiereFb === "programado" && !vigente) {
       try {
         const videoId = await fbSubir(r.url, caption, new Date(T));
         fbNuevo = { estado: "programado", videoId, para: r.programado, texto: caption, fecha: ahoraISO() };
       } catch (e) {
         fbNuevo = { estado: "error", error: `No se pudo programar en Facebook: ${corto(e)}`, para: r.programado, texto: caption, fecha: ahoraISO() };
       }
-    } else if (quiere === "pendiente" && r.fb?.estado !== "pendiente") fbNuevo = { estado: "pendiente", para: r.programado };
-    else if (quiere === "nada" && r.fb) fbNuevo = null;
+    } else if (quiereFb === "pendiente" && r.fb?.estado !== "pendiente") fbNuevo = { estado: "pendiente", para: r.programado };
+    else if (quiereFb === "nada" && r.fb) fbNuevo = null;
   }
 
   // ---- Agenda de Instagram/TikTok ----
@@ -87,7 +87,7 @@ export async function prep(ev: Evento) {
     await encolar({ id: r.id, paso: "prep", t: r.programado }, new Date(T - PREP_ANTES));
     return;
   }
-  if (metaConectado() && r.ig?.estado !== "publicado" && !(r.ig?.container && r.ig.para === r.programado)) {
+  if (metaConectado() && quiere(r, "ig", estado.config) && r.ig?.estado !== "publicado" && !(r.ig?.container && r.ig.para === r.programado)) {
     const caption = captionDe(r, captions, estado.config).texto;
     let ig: Reel["ig"];
     try {
@@ -122,7 +122,7 @@ export async function pub(ev: Evento) {
 
   if (metaConectado()) {
     // ---- Instagram ----
-    if (r.ig?.estado !== "publicado" && !(r.ig?.estado === "error" && n > 0)) {
+    if (quiere(r, "ig", estado.config) && r.ig?.estado !== "publicado" && !(r.ig?.estado === "error" && n > 0)) {
       try {
         let container = r.ig?.para === r.programado ? r.ig.container : undefined;
         if (!container) container = await igCrear(r.url, caption);
@@ -146,7 +146,7 @@ export async function pub(ev: Evento) {
       }
     }
     // ---- Facebook que no quedó programado en Meta ----
-    if (estado.config.facebook && (!r.fb || r.fb.estado === "pendiente" || (r.fb.estado === "error" && n === 0))) {
+    if (quiere(r, "fb", estado.config) && (!r.fb || r.fb.estado === "pendiente" || (r.fb.estado === "error" && n === 0))) {
       try {
         const videoId = await fbSubir(r.url, caption);
         cambios.fb = { estado: "publicado", videoId, link: `https://www.facebook.com/reel/${videoId}`, fecha: ahoraISO() };

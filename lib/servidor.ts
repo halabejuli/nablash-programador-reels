@@ -7,7 +7,7 @@ import { encolar, limpiarRelojViejo } from "./agenda";
 import { metaConectado } from "./meta";
 import { bufferConectado } from "./buffer";
 import { pedirSync, revisarVivos } from "./publicar";
-import { captionDe, elegirDelBanco, vista, FB_MAX_ANTICIPO, FB_MIN_ANTICIPO, type Config, type Estado, type Reel } from "./tipos";
+import { captionDe, elegirDelBanco, idsTiktok, quiere, vista, FB_MAX_ANTICIPO, FB_MIN_ANTICIPO, type Config, type Estado, type Reel } from "./tipos";
 import { aISO, deISO, hueco, repartir } from "./horarios";
 
 export async function guard() {
@@ -26,9 +26,9 @@ function necesitaSync(r: Reel, caption: string, cfg: Config, ahora: number) {
   if (falta < 7 * 60e3 || r.ig || r.tk) return false;
   if (r.agenda !== r.programado) return true;
   if (!metaConectado() || r.fb?.estado === "publicado") return false;
-  const quiere = cfg.facebook ? (falta >= FB_MIN_ANTICIPO + 60e3 && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
-  if (quiere === "programado") return !(r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === caption) && r.fb?.estado !== "error";
-  if (quiere === "pendiente") return r.fb?.estado === "programado";
+  const q = quiere(r, "fb", cfg) ? (falta >= FB_MIN_ANTICIPO + 60e3 && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
+  if (q === "programado") return !(r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === caption) && r.fb?.estado !== "error";
+  if (q === "pendiente") return r.fb?.estado === "programado";
   return !!r.fb;
 }
 
@@ -69,12 +69,16 @@ export async function respuesta(opts: { vivo?: boolean; ids?: string[] } = {}) {
 
   // Rescate: si un disparo de publicación se perdió, se vuelve a pedir.
   const balde = Math.floor(ahora / 600e3);
+  const tkIds = idsTiktok(estado.reels, estado.config);
   await Promise.all(
     estado.reels
       .filter((r) => {
         const T = new Date(r.programado).getTime();
         if (T > ahora - 3 * 60e3 || T < ahora - 24 * 3600e3) return false;
-        if (r.ig?.estado === "publicado" || r.ig?.estado === "error") return false;
+        const faltaIg = quiere(r, "ig", estado.config) && r.ig?.estado !== "publicado" && r.ig?.estado !== "error";
+        const faltaTk = bufferConectado() && tkIds.has(r.id) && !r.tk;
+        const faltaFb = metaConectado() && quiere(r, "fb", estado.config) && (!r.fb || r.fb.estado === "pendiente");
+        if (!faltaIg && !faltaTk && !faltaFb) return false;
         return !r.ig?.fecha || ahora - new Date(r.ig.fecha).getTime() > 3 * 60e3;
       })
       .map((r) => encolar({ id: r.id, paso: "pub", t: r.programado, n: 0 }, undefined, `rescate-${r.id}-${balde}`).catch(() => {}))

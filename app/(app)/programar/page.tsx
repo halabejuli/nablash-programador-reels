@@ -6,6 +6,9 @@ import { useStore } from "@/components/store";
 import { Btn, Card, PageTitle } from "@/components/ui";
 import { aHHMM, deISO, etiquetaDia, hoyAR, repartir, sumarDias, ventana } from "@/lib/horarios";
 import { mb, nuevoId, sacarFrames, subirVideo } from "@/lib/cliente";
+import type { Red, Redes } from "@/lib/tipos";
+
+const NOMBRE_RED: Record<Red, string> = { ig: "Instagram", fb: "Facebook", tk: "TikTok" };
 
 type Item = {
   id: string;
@@ -28,6 +31,13 @@ export default function Programar() {
   const [msg, setMsg] = useState("");
   const [hechos, setHechos] = useState<{ id: string; thumb?: string; nombre: string }[] | null>(null);
   const [drag, setDrag] = useState(false);
+  const [redes, setRedes] = useState<Redes>({ ig: true, fb: true, tk: true });
+  // Arranca con lo de Ajustes (Facebook/TikTok prendidos o no).
+  useEffect(() => {
+    if (loaded) setRedes({ ig: true, fb: config.facebook, tk: config.tiktok });
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ningunaRed = !redes.ig && !redes.fb && !redes.tk;
+  const listaRedes = (Object.keys(NOMBRE_RED) as Red[]).filter((k) => redes[k]).map((k) => NOMBRE_RED[k]);
   const input = useRef<HTMLInputElement>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -78,6 +88,7 @@ export default function Programar() {
 
   async function programar() {
     if (!prod) return setMsg("Cargá un producto en Ajustes.");
+    if (ningunaRed) return setMsg("Elegí al menos una red.");
     setBusy(true);
     setMsg("");
     const lista = itemsRef.current.filter((i) => i.estado !== "error").map((i) => ({ ...i }));
@@ -110,6 +121,7 @@ export default function Programar() {
     }
     const err = await call("POST", "/api/reels", {
       dia,
+      redes,
       hora: suelto && modoHora === "manual" ? hora : undefined,
       reels: subidos.map((i) => ({
         id: i.id,
@@ -134,7 +146,7 @@ export default function Programar() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageTitle title="Programar reels" sub="Subí los videos, elegí el día y se reparten solos. Se publican en Instagram, Facebook y TikTok." />
+      <PageTitle title="Programar reels" sub="Subí los videos, elegí el día y las redes, y se reparten solos." />
 
       {resultado && resultado.length > 0 && (
         <Card className="mb-6 border-emerald-700/30">
@@ -157,7 +169,7 @@ export default function Programar() {
           <div className="mt-4 flex items-start gap-2 rounded-lg bg-arena/60 p-3 text-sm">
             <MessageSquareText className="mt-0.5 size-4 shrink-0 text-terracota" />
             <span>
-              Facebook queda programado en Meta en unos segundos (lo ves en el calendario y en Business Suite). Instagram y TikTok salen en el minuto exacto. Cada reel ya tiene un caption del banco. Si querés captions hechos a medida mirando cada video, escribile <b>"captions"</b> a Claude.
+              Sale en {listaRedes.join(", ")}. Facebook queda programado en Meta en unos segundos (lo ves en el calendario y en Business Suite); Instagram y TikTok salen en el minuto exacto. Cada reel ya tiene un caption del banco. Si querés captions hechos a medida mirando cada video, escribile <b>"captions"</b> a Claude.
             </span>
           </div>
         </Card>
@@ -261,6 +273,26 @@ export default function Programar() {
             </p>
           </Card>
 
+          <Card title="Redes">
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.keys(NOMBRE_RED) as Red[]).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setRedes((x) => ({ ...x, [k]: !x[k] }))}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                    redes[k] ? "border-petroleo bg-petroleo text-crema" : "border-niebla/30 bg-white/60 text-pizarra hover:bg-white"
+                  }`}
+                >
+                  {redes[k] && <CheckCircle2 className="size-3.5" />}
+                  {NOMBRE_RED[k]}
+                </button>
+              ))}
+            </div>
+            <p className={`mt-2 text-xs ${ningunaRed ? "text-terracota" : "text-pizarra"}`}>
+              {ningunaRed ? "Elegí al menos una red." : `Esta tanda sale solo en ${listaRedes.join(", ")}. Tocá para prender o apagar cada una.`}
+            </p>
+          </Card>
+
           <Card title="Día">
             <div className="grid grid-cols-2 gap-2">
               {dias.map((d) => {
@@ -335,11 +367,12 @@ export default function Programar() {
                     </p>
                     {pendientesDe(dia).length > 0 && <p className="text-xs text-crema/60">Incluye los {pendientesDe(dia).length} que ya estaban: se reparten todos de nuevo.</p>}
                     {config.variacion && <p className="text-xs text-crema/60">Cada horario se corre unos minutos al azar.</p>}
-                    {config.tiktok && (
+                    {redes.tk && (redes.ig || redes.fb) && (
                       <p className="text-xs text-crema/60">
                         {previa.n > 15 ? "Los primeros 15 del día salen también en TikTok." : "Todos salen también en TikTok."}
                       </p>
                     )}
+                    {redes.tk && !redes.ig && !redes.fb && <p className="text-xs text-crema/60">Solo TikTok: entran hasta 15 por día.</p>}
                   </>
                 )}
                 {previa.n > 25 && <p className="text-xs text-durazno">Ojo: Instagram deja publicar hasta 50 reels por API cada 24 h.</p>}
@@ -350,7 +383,7 @@ export default function Programar() {
             <Btn
               variant="accent"
               className="mt-4 w-full"
-              disabled={busy || !validos.length || validos.some((i) => i.estado === "leyendo") || (!!previa && "error" in previa)}
+              disabled={busy || ningunaRed || !validos.length || validos.some((i) => i.estado === "leyendo") || (!!previa && "error" in previa)}
               onClick={programar}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Clock className="size-4" />}

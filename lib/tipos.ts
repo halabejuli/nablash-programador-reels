@@ -33,6 +33,7 @@ export type Reel = {
   captionAuto?: string; // el que le tocó del banco al programarlo
   videoBorrado?: boolean; // la web borra el video de Blob cuando ya se publicó en todas las redes
   agenda?: string; // `programado` para el que ya está agendado el disparo de Instagram/TikTok
+  salen?: Redes; // en qué redes sale este reel (si falta, se usan los ajustes generales)
   fb?: FbInfo;
   ig?: IgInfo;
   tk?: TkInfo;
@@ -44,6 +45,15 @@ export type FbInfo = { estado: "programado" | "pendiente" | "publicado" | "error
 export type IgInfo = { estado: "preparando" | "publicado" | "error"; container?: string; para?: string; mediaId?: string; link?: string; error?: string; fecha?: string };
 /** TikTok vía Buffer: se manda a la hora exacta; "enviado" = Buffer lo está subiendo. */
 export type TkInfo = { estado: "enviado" | "publicado" | "error"; postId?: string; link?: string; error?: string; fecha?: string };
+
+export type Red = "ig" | "fb" | "tk";
+export type Redes = Record<Red, boolean>;
+
+/** ¿Este reel sale en esta red? Lo que se eligió al programarlo gana sobre los ajustes generales. */
+export function quiere(r: Pick<Reel, "salen">, red: Red, cfg: Config) {
+  if (r.salen) return !!r.salen[red];
+  return red === "ig" ? true : red === "fb" ? cfg.facebook : cfg.tiktok;
+}
 
 export type Estado = { version: 1; config: Config; reels: Reel[] };
 
@@ -106,9 +116,9 @@ const diaAR = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600e3).to
 /** Ids de los reels que también van a TikTok: los primeros TIKTOK_MAX_DIA de cada día. */
 export function idsTiktok(reels: Reel[], cfg: Config): Set<string> {
   const s = new Set<string>();
-  if (!cfg.tiktok) return s;
   const porDia = new Map<string, Reel[]>();
   for (const r of reels) {
+    if (!quiere(r, "tk", cfg) && !r.tk) continue;
     const d = diaAR(r.programado);
     if (!porDia.has(d)) porDia.set(d, []);
     porDia.get(d)!.push(r);
@@ -132,12 +142,13 @@ export function vista(e: Estado, captions: CaptionsFile, ahora = Date.now()): Re
       const vaTiktok = tkIds.has(r.id) || !!r.tk;
 
       let ig: RedVista;
-      if (r.ig?.estado === "publicado") ig = { estado: "publicado", link: r.ig.link };
+      if (!quiere(r, "ig", e.config) && !r.ig) ig = { estado: "omitida" };
+      else if (r.ig?.estado === "publicado") ig = { estado: "publicado", link: r.ig.link };
       else if (r.ig?.estado === "error") ig = { estado: "error", error: r.ig.error };
       else ig = { estado: paso ? "publicando" : agendado ? "en_cola" : "programando" };
 
       let fb: RedVista;
-      if (!e.config.facebook && !r.fb) fb = { estado: "omitida" };
+      if (!quiere(r, "fb", e.config) && !r.fb) fb = { estado: "omitida" };
       else if (r.fb?.estado === "publicado") fb = { estado: "publicado", link: r.fb.link };
       else if (r.fb?.estado === "error") fb = { estado: "error", error: r.fb.error };
       else if (r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === texto) fb = { estado: paso ? "publicando" : "programado", link: r.fb.link };
@@ -145,7 +156,9 @@ export function vista(e: Estado, captions: CaptionsFile, ahora = Date.now()): Re
       else fb = { estado: paso ? "publicando" : "programando" };
 
       let tk: RedVista;
-      if (!vaTiktok) tk = { estado: "omitida" };
+      const soloTk = !quiere(r, "ig", e.config) && !quiere(r, "fb", e.config);
+      if (!vaTiktok && soloTk && quiere(r, "tk", e.config)) tk = { estado: "error", error: "TikTok deja 15 reels por día y este quedó afuera. Movelo a otro día." };
+      else if (!vaTiktok) tk = { estado: "omitida" };
       else if (r.tk?.estado === "publicado") tk = { estado: "publicado", link: r.tk.link };
       else if (r.tk?.estado === "error") tk = { estado: "error", error: r.tk.error };
       else if (r.tk?.estado === "enviado") tk = { estado: "publicando" };
