@@ -57,6 +57,22 @@ const limpio = (n: string) =>
  */
 export async function subirVideo(id: string, file: File, onProgreso: (pct: number) => void): Promise<string> {
   const pathname = `reels/${id}-${limpio(file.name)}`;
+  const tipoR2 = file.type || (/\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4");
+  // Cloudflare R2 (si está conectado): el navegador sube directo con una URL firmada.
+  const q = await fetch(`/api/upload?path=${encodeURIComponent(pathname)}&tipo=${encodeURIComponent(tipoR2)}`, { cache: "no-store" });
+  const jq = await q.json().catch(() => ({}));
+  if (!q.ok) throw new Error(jq.error || `no se pudo autorizar la subida (${q.status})`);
+  if (jq.r2) {
+    return new Promise((ok, mal) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", jq.put);
+      xhr.setRequestHeader("content-type", tipoR2);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgreso(Math.round((e.loaded / e.total) * 100));
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? ok(jq.url) : mal(new Error(`error ${xhr.status} al subir a R2`)));
+      xhr.onerror = () => mal(new Error("se cortó la conexión"));
+      xhr.send(file);
+    });
+  }
   const r = await fetch("/api/upload", {
     method: "POST",
     headers: { "content-type": "application/json" },

@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { isAuthed } from "./auth";
-import { del } from "@vercel/blob";
+import { borrarVideos } from "./videos";
 import { cambiar, leerTodo } from "./github";
 import { encolar, limpiarRelojViejo } from "./agenda";
 import { metaConectado } from "./meta";
@@ -97,7 +97,7 @@ export async function respuesta(opts: { vivo?: boolean; ids?: string[] } = {}) {
   const publicados = vista(estado, captions).filter((r) => r.estadoReel === "publicado" && !r.videoBorrado);
   if (publicados.length) {
     try {
-      await del(publicados.map((r) => r.url));
+      await borrarVideos(publicados.map((r) => r.url));
       const ids = new Set(publicados.map((r) => r.id));
       estado = await cambiar(`Borrar ${ids.size} video(s) ya publicados`, (e) => {
         for (const r of e.reels) if (ids.has(r.id)) r.videoBorrado = true;

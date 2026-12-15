@@ -1,4 +1,4 @@
-import { del } from "@vercel/blob";
+import { borrarVideos } from "@/lib/videos";
 import { cambiar, leerTodo } from "@/lib/github";
 import { bloqueados, enHueco, fallo, guard, respuesta, sincronizar } from "@/lib/servidor";
 import { aISO, aMin } from "@/lib/horarios";
@@ -60,7 +60,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
       },
       Array.from({ length: r.frames }, (_, i) => ({ path: `frames/${id}-${i}.jpg`, borrar: true }))
     );
-    if (!publicado && !r.videoBorrado) await del(r.url).catch(() => {});
+    if (!publicado && !r.videoBorrado) await borrarVideos([r.url]).catch(() => {});
     return await respuesta();
   } catch (e) {
     return fallo(e);
