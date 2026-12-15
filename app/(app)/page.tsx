@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Shuffle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, RotateCcw, Shuffle } from "lucide-react";
 import { useStore } from "@/components/store";
 import { Detalle } from "@/components/detalle";
 import { BadgeReel, Puntos, thumbDe } from "@/components/redes";
@@ -39,6 +39,8 @@ export default function Calendario() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [reAbierto, setReAbierto] = useState(false);
+  const [reDia, setReDia] = useState(sumarDias(hoyAR().dia, 1));
 
   useEffect(() => {
     const v = q.get("vista") as Vista | null;
@@ -66,6 +68,7 @@ export default function Calendario() {
   };
 
   const delDia = porDia.get(dia) ?? [];
+  const conError = delDia.filter((r) => (["ig", "fb", "tk"] as const).some((k) => r.redes[k].estado === "error") && (r.ig || r.tk || r.fb?.estado === "publicado" || new Date(r.programado).getTime() <= Date.now() + 6 * 60e3));
   const pendientesDia = delDia.filter((r) => r.estadoReel === "programado" || r.estadoReel === "programando");
   const titulo = vista === "mes" ? nombreMes(dia.slice(0, 7)) : vista === "semana" ? tituloSemana(lunesDe(dia)) : "Próximos días";
 
@@ -120,6 +123,39 @@ export default function Calendario() {
           <Link href={`/programar?dia=${dia}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-petroleo px-3 text-sm font-semibold text-crema hover:bg-petroleo-osc">
             <Plus className="size-4" /> Programar este día
           </Link>
+        )}
+        {conError.length > 0 && !reAbierto && (
+          <button
+            onClick={() => setReAbierto(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-terracota/50 bg-white px-3 text-sm font-semibold text-terracota hover:bg-durazno/20"
+          >
+            <RotateCcw className="size-4" /> Reprogramar {conError.length} con error
+          </button>
+        )}
+        {conError.length > 0 && reAbierto && (
+          <div className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-durazno/15 p-2 text-sm">
+            <span className="text-pizarra">Los {conError.length} con error, solo en las redes donde fallaron, repartidos el día:</span>
+            <input type="date" value={reDia} min={hoy} onChange={(e) => setReDia(e.target.value)} className="h-9 rounded-lg border border-niebla/30 bg-white px-2" />
+            <button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const e = await call("POST", "/api/reprogramar", { ids: conError.map((r) => r.id), dia: reDia });
+                setBusy(false);
+                setMsg(e);
+                if (!e) {
+                  setReAbierto(false);
+                  ir(reDia);
+                }
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-petroleo px-3 font-semibold text-crema disabled:opacity-50"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Reprogramar
+            </button>
+            <button onClick={() => setReAbierto(false)} className="px-2 text-pizarra hover:text-terracota">
+              Cancelar
+            </button>
+          </div>
         )}
         {msg && <span className="w-full text-sm text-terracota">{msg}</span>}
       </div>

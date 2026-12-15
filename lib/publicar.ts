@@ -40,7 +40,8 @@ export async function sync(id: string) {
 
   // ---- Facebook ----
   let fbNuevo: Reel["fb"] | undefined | null; // undefined = no tocar, null = borrar
-  if (metaConectado() && r.fb?.estado !== "publicado") {
+  const fbYaSalio = !!(r.fb?.para && new Date(r.fb.para).getTime() <= Date.now());
+  if (metaConectado() && r.fb?.estado !== "publicado" && !fbYaSalio) {
     const quiereFb = quiere(r, "fb", estado.config) ? (falta >= FB_MIN_ANTICIPO && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
     const vigente = r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === caption;
     if (r.fb?.videoId && (!vigente || quiereFb !== "programado")) {

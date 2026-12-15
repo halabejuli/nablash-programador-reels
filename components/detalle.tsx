@@ -4,7 +4,7 @@ import { CalendarClock, ExternalLink, Loader2, RotateCcw, ShieldCheck, Trash2, X
 import { useStore } from "./store";
 import { Btn } from "./ui";
 import { BadgeReel, COLOR, IconoEstado, REDES, textoRed, thumbDe } from "./redes";
-import { aHHMM, deISO, etiquetaDia, hoyAR } from "@/lib/horarios";
+import { aHHMM, deISO, etiquetaDia, hoyAR, sumarDias } from "@/lib/horarios";
 import { bloqueado, type ReelVista } from "@/lib/tipos";
 
 const ORIGEN: Record<ReelVista["captionOrigen"], string> = {
@@ -25,6 +25,8 @@ export function Detalle({ id, onClose }: { id: string; onClose: () => void }) {
   const [msg, setMsg] = useState("");
   const [verificando, setVerificando] = useState(true);
   const [confirmar, setConfirmar] = useState(false);
+  const [reDia, setReDia] = useState(sumarDias(hoyAR().dia, 1));
+  const [reHora, setReHora] = useState("12:00");
 
   useEffect(() => {
     setVerificando(true);
@@ -44,6 +46,7 @@ export function Detalle({ id, onClose }: { id: string; onClose: () => void }) {
 
   if (!r) return null;
   const fijo = bloqueado(r);
+  const fallidas = REDES.filter(({ k }) => r.redes[k].estado === "error");
   const { min } = deISO(r.programado);
 
   const accion = async (k: string, fn: () => Promise<string>) => {
@@ -204,6 +207,26 @@ export function Detalle({ id, onClose }: { id: string; onClose: () => void }) {
                 </Btn>
               </div>
               <p className="mt-1.5 text-[11px] text-pizarra">Si estaba programado en Facebook, se reprograma solo en Meta.</p>
+            </section>
+          )}
+          {fijo && fallidas.length > 0 && (
+            <section className="rounded-xl border border-terracota/30 bg-durazno/15 p-3.5">
+              <span className="nb-label">Reprogramar</span>
+              <p className="mt-1 text-xs text-pizarra">
+                Vuelve a salir solo en <b>{fallidas.map((x) => x.nombre).join(" y ")}</b>, donde falló. Lo que ya salió no se repite.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <input type="date" value={reDia} min={hoyAR().dia} onChange={(e) => setReDia(e.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-niebla/30 bg-white px-3 text-sm" />
+                <input type="time" value={reHora} onChange={(e) => setReHora(e.target.value)} className="h-10 w-28 rounded-lg border border-niebla/30 bg-white px-3 text-sm" />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Btn disabled={!!busy} onClick={() => accion("repro", () => call("POST", "/api/reprogramar", { ids: [r.id], dia: reDia, hora: reHora }))}>
+                  {busy === "repro" ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />} Reprogramar a esa hora
+                </Btn>
+                <Btn variant="ghost" disabled={!!busy} onClick={() => accion("repro", () => call("POST", "/api/reprogramar", { ids: [r.id], dia: reDia }))}>
+                  Al hueco libre del día
+                </Btn>
+              </div>
             </section>
           )}
           {msg && <p className="rounded-lg bg-durazno/25 px-3 py-2 text-sm text-terracota">{msg}</p>}

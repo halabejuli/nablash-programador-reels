@@ -8,7 +8,7 @@ import { metaConectado } from "./meta";
 import { bufferConectado } from "./buffer";
 import { pedirSync, revisarVivos } from "./publicar";
 import { captionDe, elegirDelBanco, idsTiktok, quiere, vista, FB_MAX_ANTICIPO, FB_MIN_ANTICIPO, type Config, type Estado, type Reel } from "./tipos";
-import { aISO, deISO, hueco, repartir } from "./horarios";
+import { aISO, aMin, deISO, hueco, repartir } from "./horarios";
 
 export async function guard() {
   if (!(await isAuthed())) return NextResponse.json({ error: "Sesión vencida. Volvé a entrar." }, { status: 401 });
@@ -26,6 +26,7 @@ function necesitaSync(r: Reel, caption: string, cfg: Config, ahora: number) {
   if (falta < 7 * 60e3 || r.ig || r.tk) return false;
   if (r.agenda !== r.programado) return true;
   if (!metaConectado() || r.fb?.estado === "publicado") return false;
+  if (r.fb?.para && new Date(r.fb.para).getTime() <= ahora) return false; // ese Facebook ya salió
   const q = quiere(r, "fb", cfg) ? (falta >= FB_MIN_ANTICIPO + 60e3 && falta <= FB_MAX_ANTICIPO ? "programado" : "pendiente") : "nada";
   if (q === "programado") return !(r.fb?.estado === "programado" && r.fb.para === r.programado && r.fb.texto === caption) && r.fb?.estado !== "error";
   if (q === "pendiente") return r.fb?.estado === "programado";
@@ -150,4 +151,40 @@ export function enHueco(e: Estado, dia: string, id: string) {
   const m = hueco(dia, ocupados, e.config);
   if (m == null) throw new Error("Ese día no tiene un hueco libre. Elegí otro día o una hora a mano.");
   e.reels.find((r) => r.id === id)!.programado = aISO(dia, m);
+}
+
+/** Redes en las que falló un reel (las que se vuelven a intentar al reprogramarlo). */
+export function redesFallidas(r: Reel) {
+  return { ig: r.ig?.estado === "error", fb: r.fb?.estado === "error", tk: r.tk?.estado === "error" };
+}
+
+/**
+ * Reprograma reels que fallaron: vuelven a salir SOLO en las redes donde fallaron, en otro día/hora.
+ * Lo que ya salió queda como está. Devuelve los ids que hay que sincronizar.
+ */
+export function reprogramar(e: Estado, ids: string[], dia: string, hora?: string) {
+  const ahora = Date.now();
+  const fijos = bloqueados(e, ahora);
+  const lista = ids.map((id) => e.reels.find((r) => r.id === id)).filter((r): r is Reel => !!r);
+  const validos = lista.filter((r) => Object.values(redesFallidas(r)).some(Boolean));
+  if (!validos.length) throw new Error("No hay nada que reprogramar: esos reels no tienen redes con error.");
+  if (hora && validos.length > 1) throw new Error("La hora a mano es solo para un reel.");
+  for (const r of validos) {
+    const f = redesFallidas(r);
+    // Facebook que ya estaba programado en Meta y su hora pasó: ya salió, no se toca.
+    if (!f.fb && r.fb?.estado === "programado" && r.fb.para && new Date(r.fb.para).getTime() <= ahora) r.fb = { ...r.fb, estado: "publicado" };
+    r.salen = f;
+    if (f.ig) delete r.ig;
+    if (f.fb) delete r.fb;
+    if (f.tk) delete r.tk;
+    delete r.agenda;
+  }
+  const vIds = validos.map((r) => r.id);
+  if (hora) {
+    const iso = aISO(dia, aMin(hora));
+    if (new Date(iso).getTime() < ahora + 7 * 60e3) throw new Error("Elegí una hora con al menos 7 minutos de margen.");
+    validos[0].programado = iso;
+  } else if (validos.length === 1) enHueco(e, dia, vIds[0]);
+  else repartirDia(e, dia, fijos, vIds);
+  return e.reels.filter((r) => vIds.includes(r.id) || (deISO(r.programado).dia === dia && !fijos.has(r.id))).map((r) => r.id);
 }
