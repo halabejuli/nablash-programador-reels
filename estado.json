@@ -1175,9 +1175,9 @@
    "agenda": "2026-12-16T23:49:00.000Z",
    "ig": {
     "estado": "preparando",
+    "container": "18113621903315856",
     "para": "2026-12-16T23:49:00.000Z",
-    "error": "Instagram no pudo procesar el video, reintentando",
-    "fecha": "2026-12-16T23:49:01.846Z"
+    "fecha": "2026-12-16T23:49:25.717Z"
    },
    "tk": {
     "estado": "error",
